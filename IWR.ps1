@@ -12,8 +12,8 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $previousSecurityProtocol = [Net.ServicePointManager]::SecurityProtocol
 $Repository = 'cullewie/cullewie-s-apps'
-$PayloadCommit = '7965e0e59ab15894225a7f7e7d758e317ca98e5f'
-$InstallSha256 = '2c1779c3d4fcdfa85339b821d3d948f832f1545eed12b832947e0371ee34a115'
+$PayloadCommit = '5ae152579dd1b7e6102a1569f9a48307692c3bd7'
+$InstallSha256 = '638e93520c1cc11156cc06cc24410d6768cc8f31b15234fc791e31042225fb75'
 $RawRoot = 'https://raw.githubusercontent.com/' + $Repository + '/' + $PayloadCommit
 $ProgressIwr = 'https://github.com/cullewie/cullewie-s-progress/raw/refs/heads/main/IWR.ps1'
 $stage = $null
@@ -51,7 +51,7 @@ try {
     # the FV logo and title for the window during this run (only data; cullewie-s-progress deletes it at its last step).
     # Logo paths from fv-logo.svg (viewBox 96); yellow ink, its inner V filled with the background, a dark #1c1c1c square
     $brand = '{"title":"cullewie''s apps","font":"Bahnschrift","fontWeight":"SemiBold","viewBox":96,"iconBackground":"#1c1c1c","logo":[' +
-             '{"path":"M8 16 L78.9 16 L22.4 42.6 Z","fill":"#F5C400"},{"path":"M81.5 28 L48 90 L28.1 53.2 Z","fill":"#F5C400"},' +
+             '{"path":"M8 16 L78.9 16 L22.4 42.6 Z","fill":"#78C6F0"},{"path":"M81.5 28 L48 90 L28.1 53.2 Z","fill":"#78C6F0"},' +
              '{"path":"M28 28 L68 28 L48 63 Z","fill":"background"}]}'
     [IO.File]::WriteAllText((Join-Path $work 'brand.json'), $brand)
     Write-Host "Verified apps release: $($PayloadCommit.Substring(0, 12)). The apps install after All-in." -ForegroundColor Green
