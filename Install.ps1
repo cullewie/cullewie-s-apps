@@ -1,7 +1,11 @@
 ﻿# Installs the owner's apps, each the newest version, straight from the vendor, after checking the file's signature.
 # Run as administrator (IWR.ps1 does this). No winget: it may not work after cullewie-s-progress All-in, and its
 # catalog lags the vendors.
-param()
+# cullewie-s-progress's Paketler page runs it too:
+#   -List          the apps as JSON (name, installed version, whether this script updates it); changes nothing, no download
+#   -Check         -List plus the newest version on each vendor's page, for the apps this script updates
+#   -Only <names>  installs / updates only these apps (names as in $Apps)
+param([string[]]$Only = @(), [switch]$List, [switch]$Check)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar made a 168 MB download take minutes
 # lines go through a pipe to cullewie-s-progress's window, which reads them as UTF-8 (Turkish letters)
@@ -101,9 +105,13 @@ function Invoke-AsUser([string]$File, [string]$Arguments, [double]$TimeoutMinute
     finally { Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue }
 }
 # DisplayVersion of an installed program whose name matches $NamePattern exactly; $null when it is not installed.
-# With $Exe: also $null when that file is gone (an uninstall can leave the registration behind)
-function Get-InstalledVersion([string]$NamePattern, [string]$Exe) {
-    if ($Exe -and -not (Test-Path -LiteralPath $Exe)) { return $null }
+# With $Exe: also $null when none of those files is there (an uninstall can leave the registration behind).
+# $Exe lists every place the program can live: a copy somewhere else (Chrome installed for the user only, Steam on
+# another drive) must count as installed, or a second copy is installed next to it and the user is signed out of
+# everything (the new Chrome cannot read the old one's cookies; the new Steam has no login).
+function Get-InstalledVersion([string]$NamePattern, [string[]]$Exe) {
+    $Exe = @($Exe | Where-Object { $_ })
+    if ($Exe.Count -and -not @($Exe | Where-Object { Test-Path -LiteralPath $_ }).Count) { return $null }
     $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
             'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
             'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
@@ -122,9 +130,9 @@ function Add-Result([string]$Name, [string]$Result, [string]$Detail) {
 # Update = $true: the newest version is read before downloading and a newer one replaces the installed one.
 # The others update themselves, so an installed copy is left alone.
 $Apps = @(
-    @{ Name = 'Chrome'; Detect = 'Google Chrome'; Exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"; Signer = 'Google LLC'; Url = 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi'; File = 'chrome.msi'; Msi = $true }
+    @{ Name = 'Chrome'; Detect = 'Google Chrome'; Exe = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"); Signer = 'Google LLC'; Url = 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi'; File = 'chrome.msi'; Msi = $true }
     @{ Name = 'TeamSpeak'; Detect = 'TeamSpeak'; Signer = 'TeamSpeak Systems GmbH'; File = 'teamspeak.msi'; Msi = $true; Update = $true; Resolve = { $u = Get-TeamSpeakUrl (Get-Page 'https://teamspeak.com/en/downloads/'); if ($u) { @{ Url = $u; Version = (Get-TeamSpeakLabel $u) } } } }
-    @{ Name = 'Steam'; Detect = 'Steam'; Exe = "${env:ProgramFiles(x86)}\Steam\steam.exe"; Signer = 'Valve Corp.'; Url = 'https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe'; File = 'steam.exe'; Args = '/S' }
+    @{ Name = 'Steam'; Detect = 'Steam'; Exe = @("${env:ProgramFiles(x86)}\Steam\steam.exe", (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamExe, $(if ($p = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam' -ErrorAction SilentlyContinue).InstallPath) { Join-Path $p 'steam.exe' })); Signer = 'Valve Corp.'; Url = 'https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe'; File = 'steam.exe'; Args = '/S' }
     @{ Name = 'Spotify'; Detect = 'Spotify'; Exe = "$env:APPDATA\Spotify\Spotify.exe"; Signer = 'Spotify AB'; Url = 'https://download.scdn.co/SpotifyFullSetupX64.exe'; File = 'spotify.exe'; Args = '/silent'; AsUser = $true }
     @{ Name = 'FACEIT AC'; Detect = 'FACEIT Anti-Cheat'; Signer = 'ESL FACEIT Group Ltd.'; Url = 'https://anticheat-client.faceit-cdn.net/FACEITInstaller_64.exe'; File = 'faceit.exe'; Args = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS="!client"' }
     @{ Name = 'DDU'; Detect = 'Display Driver Uninstaller'; Exe = "$env:ProgramFiles\Display Driver Uninstaller\Display Driver Uninstaller.exe"; Signer = 'Wagnardsoft'; File = 'ddu.exe'; Args = '/S'; Update = $true; Resolve = { $page = Get-DduPage (Get-Page 'https://www.wagnardsoft.com/display-driver-uninstaller-ddu'); if ($page) { $v = Get-DduVersion (Get-Page $page); if ($v) { @{ Url = (Get-DduUrl $v); Version = $v } } } } }
@@ -132,15 +140,43 @@ $Apps = @(
 )
 
 # ---------- main
+$isAmd = (Get-CimInstance Win32_Processor | Select-Object -First 1).Manufacturer -eq 'AuthenticAMD'
+$markerTs = Join-Path $Root 'teamspeak.txt'   # every TeamSpeak 6 beta reports 6.0.0, so the installed beta is kept here
+
+# the list for the Paketler page: one JSON array on one line, nothing installed
+if ($List -or $Check) {
+    $rows = foreach ($app in $Apps) {
+        if ($app.AmdOnly -and -not $isAmd) { continue }
+        $have = Get-InstalledVersion $app.Detect $app.Exe
+        if ($have -and $app.Name -eq 'TeamSpeak' -and (Test-Path -LiteralPath $markerTs)) { $have = (Get-Content -LiteralPath $markerTs -Raw).Trim() }
+        $row = [ordered]@{ Name = $app.Name; Installed = $have; Updates = [bool]$app.Update; Signer = $app.Signer; Newest = $null; Newer = $false; Error = $null }
+        if ($Check -and $app.Update) {
+            try {
+                $r = & $app.Resolve
+                if (-not $r) { throw 'Üreticinin sayfasında indirme bağlantısı bulunamadı.' }
+                $row.Newest = $r.Version
+                $row.Newer = if (-not $have) { $false } elseif ($app.Name -eq 'TeamSpeak') { $have -ne $r.Version } else { Test-Newer $have $r.Version }
+            }
+            catch { $row.Error = $_.Exception.Message }
+        }
+        [pscustomobject]$row
+    }
+    ConvertTo-Json -InputObject @($rows) -Depth 3 -Compress
+    exit 0
+}
+$unknown = @($Only | Where-Object { $_ -notin @($Apps | ForEach-Object { $_.Name }) })
+if ($unknown.Count) {
+    Write-Host "Bilinmeyen uygulama: $($unknown -join ', ')" -ForegroundColor Red
+    exit 2
+}
+
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host 'PowerShell''i Yönetici olarak açıp komutu yeniden çalıştır.' -ForegroundColor Red
     exit 1
 }
 $work = Join-Path $Root 'Work'
 New-Item -ItemType Directory -Force -Path $work | Out-Null
-$markerTs = Join-Path $Root 'teamspeak.txt'   # every TeamSpeak 6 beta reports 6.0.0, so the installed beta is kept here
 Start-Transcript -Path (Join-Path $Root ('install-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')) | Out-Null
-$isAmd = (Get-CimInstance Win32_Processor | Select-Object -First 1).Manufacturer -eq 'AuthenticAMD'
 $results = New-Object System.Collections.Generic.List[object]
 $restart = $false
 
@@ -148,6 +184,7 @@ foreach ($app in $Apps) {
     $name = $app.Name
     try {
         if ($app.AmdOnly -and -not $isAmd) { continue }
+        if ($Only.Count -and $Only -notcontains $name) { continue }
         $have = Get-InstalledVersion $app.Detect $app.Exe
         # registered but its program file is gone (an uninstall that left Windows Installer's record): an MSI install
         # then does nothing, so it is repaired instead
