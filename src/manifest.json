@@ -43,8 +43,8 @@
                   },
                   {
                       "path":  "web/cullewie.ico",
-                      "size":  138226,
-                      "sha256":  "6bae5d15aac80155d6bef34b26967976b39fe7794211226edb95a3aba5cd13ac"
+                      "size":  141337,
+                      "sha256":  "b504c821b02c9e28a0dae6f1d94560109e57917e73aea8a50418a2b582bfaa9a"
                   },
                   {
                       "path":  "WebView2/Microsoft.Web.WebView2.Core.dll",
