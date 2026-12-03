@@ -8,8 +8,8 @@
                   },
                   {
                       "path":  "Scripts/App/Core.ps1",
-                      "size":  17696,
-                      "sha256":  "66a4309bc14ecd12ec5f459a49ba9920c53247d1d0fe8f33c53140be47ee0bb1"
+                      "size":  17714,
+                      "sha256":  "dd799bcefacf9f087ad536eb0168aca81a394e7883f2d8f2ecf6d37904bddd3d"
                   },
                   {
                       "path":  "Scripts/App/Ekran.ps1",
@@ -48,8 +48,8 @@
                   },
                   {
                       "path":  "Scripts/App/web/index.html",
-                      "size":  187146,
-                      "sha256":  "247ff1662628f16c9718bc169ac9a289543e25576e8d53cdff8c92ea472acb27"
+                      "size":  187164,
+                      "sha256":  "162daec4063a67c814473792b750d44676e3579ff8cd895ade40bcfe6e520b2f"
                   },
                   {
                       "path":  "Scripts/App/WebView2/Microsoft.Web.WebView2.Core.dll",
@@ -138,8 +138,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Tweaks.ps1",
-                      "size":  89583,
-                      "sha256":  "5cbefb8dea035fc176156f58ffca0064916783dece28073e608f570ec454b739"
+                      "size":  90675,
+                      "sha256":  "7bbbea6cfb99be0b51480405162fb82e71d1dde968a15223635677bfa8b91835"
                   },
                   {
                       "path":  "Scripts/Windows/Vanilla.ps1",
@@ -148,8 +148,8 @@
                   },
                   {
                       "path":  "UI.ps1",
-                      "size":  152478,
-                      "sha256":  "cfabd56f3f811720e64f2ed29640073a8ac88ddf4a958177151441976d9154a4"
+                      "size":  152496,
+                      "sha256":  "420a680c4f52eb797e6ec8c3b307b03879b95f15c67bcb192386eadc307200ed"
                   },
                   {
                       "path":  "Web.ps1",

@@ -1563,7 +1563,7 @@ function Get-SummaryGroups {
         default { @('Windows Update, arka plan indirme ve Teslim İyileştirme kapatıldı.', 'Store ve Xbox kaldırıldı.', 'Gereksiz hizmetler kapatıldı.') }
     }
     @(
-        ,@('windows', 'Windows özellikleri', @("Widget'lar, Copilot ve reklamlar kapatıldı.", 'Telemetri ve öneriler kapatıldı.', "Edge'in arka plan özellikleri kapatıldı.", 'Koyu tema ve Gezgin düzeni uygulandı.')),
+        ,@('windows', 'Windows özellikleri', @("Widget'lar, Copilot ve reklamlar kapatıldı.", 'Telemetri ve öneriler kapatıldı.', "Edge'in arka plan özellikleri kapatıldı.", 'Koyu tema, siyah masaüstü ve Gezgin düzeni uygulandı.')),
         ,@('shield', 'Güvenlik ve kurtarma', @('Defender hafifletildi; gerçek zamanlı koruma açık.', 'Sistem Geri Yükleme ve BitLocker kapatıldı.')),
         ,@('pad', 'Oyun ayarları', @('Oyun Modu açıldı, oyun kaydı kapatıldı.', 'GPU zamanlaması açıldı.', 'Fare ivmesi ve bellek sıkıştırma kapatıldı.')),
         ,@('monitor', 'Ekran kartı ve monitör', (@($gpuLine) + $(if ($hz) { @("Monitör $hz Hz.") } else { @() }) + @(Get-DisplaySummary))),

@@ -717,7 +717,7 @@ function summaryFor(m) {
     : m === 'xbox' ? ['Windows Update yalnızca aylık güncellemeyi alıyor.', 'Store ve Xbox bileşenleri kuruldu.', 'Gereksiz hizmetler kapatıldı.']
     : ['Windows Update yalnızca aylık güncellemeyi alıyor.', 'Microsoft Store kullanılabilir durumda.', 'Xbox kaldırıldı.'];
   return [
-    ['windows', 'Windows özellikleri', ["Widget'lar, Copilot ve reklamlar kapatıldı.", 'Telemetri ve öneriler kapatıldı.', "Edge'in arka plan özellikleri kapatıldı.", 'Koyu tema ve Gezgin düzeni uygulandı.']],
+    ['windows', 'Windows özellikleri', ["Widget'lar, Copilot ve reklamlar kapatıldı.", 'Telemetri ve öneriler kapatıldı.', "Edge'in arka plan özellikleri kapatıldı.", 'Koyu tema, siyah masaüstü ve Gezgin düzeni uygulandı.']],
     ['shield', 'Güvenlik ve kurtarma', ['Defender hafifletildi; gerçek zamanlı koruma açık.', 'Sistem Geri Yükleme ve BitLocker kapatıldı.', "FACEIT'in istediği güvenlik özelliklerine dokunulmadı."]],
     ['pad', 'Oyun ayarları', ['Oyun Modu açıldı, oyun kaydı kapatıldı.', 'GPU zamanlaması açıldı.', 'Fare ivmesi ve bellek sıkıştırma kapatıldı.']],
     ['monitor', 'Ekran kartı ve monitör', ['NVIDIA sürücüsü kuruldu; oyun profili uygulandı.', 'Monitör 360 Hz.', `Ölçekleme: ${disp.mode}, ${disp.who === 'Ekran' ? 'monitör' : 'ekran kartı'} yapıyor.`, `Aydınlık %${disp.b} · kontrast %${disp.c} · gama ${disp.g.toFixed(2)} · canlılık %${disp.v}.`]],
