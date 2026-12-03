@@ -196,6 +196,30 @@ Get-AppxPackage -AllUsers *Copilot* | Remove-AppxPackage -AllUsers -ErrorAction 
 Get-AppxProvisionedPackage -Online | Where-Object DisplayName -like "*Copilot*" | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null
 cmd /c "reg add `"HKCU\Software\Policies\Microsoft\Windows\WindowsCopilot`" /v `"TurnOffWindowsCopilot`" /t REG_DWORD /d `"1`" /f >nul 2>&1"
 cmd /c "reg add `"HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot`" /v `"TurnOffWindowsCopilot`" /t REG_DWORD /d `"1`" /f >nul 2>&1"
+# Copilot is also a desktop app now, built on Edge: Edge Update installs it on its own a few minutes after the first
+# sign-in (MicrosoftEdgeUpdate.log: "Bundling app={C50565E9-CCCF-44B4-BA15-5AC5C6569197} reason=ecs"), into
+# C:\Program Files (x86)\Microsoft\Copilot. Get-AppxPackage does not see it: its only package is a sparse one for its
+# identity, named Microsoft.MicrosoftOfficeHub. Its own uninstaller removes it without a window; Settings runs it as
+# "copilot_setup.exe --uninstall --mscopilot --channel=stable --system-level --verbose-logging" (exit code 19 = removed).
+$copilotKeys = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Copilot', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Copilot'
+$copilotApp = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Copilot\Application\copilotapp.exe'
+$copilotEntry = $copilotKeys | ForEach-Object { Get-ItemProperty -LiteralPath $_ -ErrorAction SilentlyContinue } | Where-Object { $_.UninstallString } | Select-Object -First 1
+if ($copilotEntry -and $copilotEntry.UninstallString -match '^\s*"([^"]+)"\s*(.*)$' -and (Test-Path -LiteralPath $Matches[1])) {
+    $exe = $Matches[1]; $argList = ($Matches[2] + ' --force-uninstall').Trim()
+    Get-Process -Name 'copilotapp', 'mscopilot' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    $proc = $null
+    try {
+        $proc = Start-Process -FilePath $exe -ArgumentList $argList -WindowStyle Hidden -PassThru -ErrorAction Stop
+        if (-not $proc.WaitForExit(120000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+    } catch { Write-Host "  Copilot uninstaller did not start: $($_.Exception.Message)" }
+    $left = @($copilotKeys | Where-Object { Test-Path -LiteralPath $_ }).Count -or (Test-Path -LiteralPath $copilotApp)
+    if ($left) { Write-Host "  FAIL  Copilot desktop app (still installed, exit $(if ($proc) { $proc.ExitCode }))" -ForegroundColor Red }
+    else { Write-Host '  ok    Copilot desktop app (removed)' -ForegroundColor Green }
+} else { Write-Host '  ok    Copilot desktop app (not installed)' -ForegroundColor DarkGray }
+# the mark the uninstaller leaves for Edge Update, set also when Copilot is not there yet. Not verified: whether Edge
+# Update then skips its first install too.
+# (reg add, not New-Item -Force: that would recreate Edge Update's key without its other values)
+cmd /c "reg add `"HKLM\SOFTWARE\Microsoft\EdgeUpdate`" /v `"IsCopilotStableUninstalled`" /t REG_DWORD /d `"1`" /f /reg:32 >nul 2>&1"
 
 function Set-Reg {
     param($Path, $Name, $Value, $Type = "DWord")
