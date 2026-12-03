@@ -124,7 +124,8 @@ Remove-Item -LiteralPath `$MyInvocation.MyCommand.Path -Force -ErrorAction Silen
     Remove-Item Env:\CULLEWIE_MODE, Env:\CULLEWIE_APPS -ErrorAction SilentlyContinue
     $bootstrap = (Invoke-WebRequest -Uri $ProgressIwr -UseBasicParsing -TimeoutSec 60).Content
     if ($bootstrap -is [byte[]]) { $bootstrap = [Text.Encoding]::UTF8.GetString($bootstrap) }
-    Invoke-Expression $bootstrap
+    # the file starts with a UTF-8 BOM; Invoke-Expression cannot parse it in front of [CmdletBinding()]
+    Invoke-Expression $bootstrap.TrimStart([char]0xFEFF)
 }
 catch {
     Write-Host "Stopped: $($_.Exception.Message)" -ForegroundColor Red
