@@ -4,13 +4,17 @@
 #   (no switch)          the list: missing apps and newer versions are picked; Kur installs them
 #   -Auto                the logon task after cullewie-s-progress: the same, and the install starts by itself
 #   -Demo                the page plays the install through by itself; nothing is downloaded or installed
+#   -Resume              the sign-in after an NVIDIA update's safe mode (task cullewie-nvidia): installs the new driver
 #   -Installer <path>    tests: runs that script in place of Install.ps1
-param([switch]$Auto, [switch]$Demo, [string]$Installer = '', [string]$Folder = '')
+#   -Nvidia <path>       tests: runs that script in place of Nvidia.ps1
+param([switch]$Auto, [switch]$Demo, [switch]$Resume, [string]$Installer = '', [string]$Nvidia = '', [string]$Folder = '')
 
 $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 # Install.ps1 -List answers in UTF-8 (Turkish letters in its messages)
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch { }
 if (-not $Installer) { $Installer = Join-Path $PSScriptRoot 'Install.ps1' }
+if (-not $Nvidia) { $Nvidia = Join-Path $PSScriptRoot 'Nvidia.ps1' }
+$NvName = 'NVIDIA sürücüsü'
 if (-not $Folder) { $Folder = Join-Path $PSScriptRoot 'web' }
 $script:Worker = $null; $script:Checker = $null; $script:OutFile = ''; $script:OutSeen = 0
 
@@ -47,9 +51,9 @@ function Send-Page($Message) {
     try { $wv.CoreWebView2.PostWebMessageAsJson((ConvertTo-Json -InputObject $Message -Depth 6 -Compress)) } catch { }
 }
 # Install.ps1 in its own hidden PowerShell; what it prints goes to a file this window reads
-function Start-Installer([string]$Arguments) {
+function Start-Installer([string]$Arguments, [string]$Script = $Installer) {
     $out = Join-Path $env:TEMP ('cullewie-apps-' + [guid]::NewGuid().ToString('N') + '.txt')
-    $cmd = "& '$($Installer.Replace("'", "''"))' $Arguments"
+    $cmd = "& '$($Script.Replace("'", "''"))' $Arguments"
     $p = Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd) -WindowStyle Hidden -RedirectStandardOutput $out -PassThru
     @{ Process = $p; Out = $out }
 }
@@ -84,7 +88,8 @@ $script:CheckTimer.Add_Tick({
 })
 
 # ---------- Kur ----------
-# lines Install.ps1 prints: "<app> indiriliyor...", "<app> kuruluyor...", "##step<TAB><app> - <result><TAB>PASS|FAIL<TAB><detail>"
+# lines Install.ps1 and Nvidia.ps1 print: "<app> indiriliyor...", "<app> kuruluyor...", "##step<TAB><app> - <result><TAB>PASS|FAIL<TAB><detail>";
+# Nvidia.ps1 also "##reboot" (the PC restarts into safe mode now), "##restart" (the driver wants a restart), "##note<TAB><text>"
 function Read-InstallLines {
     $all = @((Read-Out $script:OutFile) -split "`r?`n")
     $end = $all.Count - 1   # the last piece may be a line still being written
@@ -99,7 +104,10 @@ function Read-InstallLines {
         }
         elseif ($l -match '^(.+) indiriliyor\.\.\.$') { Send-Page @{ type = 'app'; name = $Matches[1]; st = 'dl' } }
         elseif ($l -match '^(.+) kuruluyor\.\.\.$') { Send-Page @{ type = 'app'; name = $Matches[1]; st = 'in' } }
-        elseif ($l -match 'Chipset sürücüsü için') { $script:Restart = $true }
+        elseif ($l -match 'Chipset sürücüsü için') { $script:Restart = $true; $script:Why = 'chipset' }
+        elseif ($l -eq '##reboot') { $script:Reboot = $true; Send-Page @{ type = 'app'; name = $NvName; st = 'reboot' } }
+        elseif ($l -eq '##restart') { $script:Restart = $true; $script:Why = 'nvidia' }
+        elseif ($l -match '^##note\t(.+)$') { Send-Page @{ type = 'note'; text = $Matches[1] } }
     }
     $script:OutSeen = [math]::Max($script:OutSeen, $end)
 }
@@ -109,21 +117,47 @@ $script:RunTimer.Add_Tick({
     $exited = $script:Worker.HasExited
     Read-InstallLines
     if (-not $exited) { return }
-    $script:OutSeen = 0; $script:Done = 0; Read-InstallLines   # the whole output once more, last line included
+    $script:OutSeen = 0; $script:Done = $script:DoneBase; Read-InstallLines   # the whole output once more, last line included
+    # the next script in line (the NVIDIA update comes after the apps), or the end
+    if ($script:Queue.Count) { Start-Next; return }
     $script:RunTimer.Stop()
     $win.TaskbarItemInfo.ProgressState = 'None'
-    Send-Page @{ type = 'done'; restart = [bool]$script:Restart }
+    Send-Page @{ type = 'done'; restart = [bool]$script:Restart; why = [string]$script:Why; reboot = [bool]$script:Reboot }
 })
+function Start-Next {
+    $job = $script:Queue[0]; $script:Queue.RemoveAt(0)
+    $r = Start-Installer $job.Args $job.Script
+    $script:Worker = $r.Process; $script:OutFile = $r.Out; $script:OutSeen = 0; $script:Done = $job.DoneBefore; $script:DoneBase = $job.DoneBefore
+}
 function Start-Install([string[]]$Names) {
     if ($script:Worker -and -not $script:Worker.HasExited) { return }
-    $known = @(Get-List | ForEach-Object Name)
-    $Names = @($Names | Where-Object { $_ -in $known })
-    if (-not $Names.Count) { Send-Page @{ type = 'done'; restart = $false }; return }
-    $quoted = ($Names | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ','
-    $r = Start-Installer "-Only $quoted"
-    $script:Worker = $r.Process; $script:OutFile = $r.Out; $script:OutSeen = 0
-    $script:Total = $Names.Count; $script:Done = 0; $script:Restart = $false
+    $script:Queue = New-Object System.Collections.ArrayList
+    $script:Restart = $false; $script:Why = ''; $script:Reboot = $false
+    if ($Resume) {
+        # after the safe mode: only the NVIDIA driver, already downloaded
+        $Names = @($NvName)
+        [void]$script:Queue.Add(@{ Script = $Nvidia; Args = '-Resume'; DoneBefore = 0 })
+    }
+    else {
+        $list = @(Get-List)
+        $Names = @($Names | Where-Object { $_ -in @($list | ForEach-Object Name) })
+        $apps = @($Names | Where-Object { $_ -ne $NvName })
+        if ($Names -contains $NvName) {
+            # the NVIDIA update removes the old driver with DDU: DDU first when it is not installed
+            $ddu = $list | Where-Object Name -eq 'DDU' | Select-Object -First 1
+            if ($ddu -and -not $ddu.Installed -and $apps -notcontains 'DDU') { $apps += 'DDU'; Send-Page @{ type = 'add'; name = 'DDU' } }
+        }
+        if ($apps.Count) {
+            $quoted = ($apps | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ','
+            [void]$script:Queue.Add(@{ Script = $Installer; Args = "-Only $quoted"; DoneBefore = 0 })
+        }
+        if ($Names -contains $NvName) { [void]$script:Queue.Add(@{ Script = $Nvidia; Args = '-Start'; DoneBefore = $apps.Count }) }
+        $Names = @($apps) + @($Names | Where-Object { $_ -eq $NvName })
+    }
+    if (-not $script:Queue.Count) { Send-Page @{ type = 'done'; restart = $false }; return }
+    $script:Total = $Names.Count
     $win.TaskbarItemInfo.ProgressState = 'Normal'; $win.TaskbarItemInfo.ProgressValue = 0
+    Start-Next
     $script:RunTimer.Start()
 }
 
@@ -153,7 +187,7 @@ $wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
         $msg = $null; try { $msg = $m.WebMessageAsJson | ConvertFrom-Json } catch { return }
         try {
             switch ($msg.cmd) {
-                'hello' { Send-Page @{ type = 'init'; demo = [bool]$Demo; auto = [bool]$Auto; list = [object[]](Get-List) } }
+                'hello' { Send-Page @{ type = 'init'; demo = [bool]$Demo; auto = [bool]$Auto; resume = [bool]$Resume; list = [object[]](Get-List) } }
                 'check' { if (-not $script:Checker -or $script:Checker.Process.HasExited) { $script:Checker = Start-Installer '-Check'; $script:CheckTimer.Start() } }
                 'install' { if (-not $Demo) { Start-Install @($msg.names) } }
                 'close' { $win.Close() }
@@ -173,5 +207,6 @@ if ($script:NoWebView) { throw 'WebView2 did not start' }
 }
 catch {
     # no window: with -Auto the apps are installed anyway, in a console that shows Install.ps1's own lines
-    if ($Auto -and -not $script:Worker -and -not $Demo) { & $ps -NoLogo -NoProfile -ExecutionPolicy Bypass -File $Installer }
+    if ($Resume -and -not $script:Worker -and -not $Demo) { & $ps -NoLogo -NoProfile -ExecutionPolicy Bypass -File $Nvidia -Resume }
+    elseif ($Auto -and -not $script:Worker -and -not $Demo) { & $ps -NoLogo -NoProfile -ExecutionPolicy Bypass -File $Installer }
 }

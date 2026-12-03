@@ -3,13 +3,28 @@
     "files":  [
                   {
                       "path":  "Install.ps1",
-                      "size":  17848,
-                      "sha256":  "fe78b0b9fbf5432db2c86e3b534077cd9d5f9509e6e3a998fdc0994529272cab"
+                      "size":  18168,
+                      "sha256":  "fadbef6375a476b415b16926866226f07c11dd51896874c53edc9d8c1a3aff8a"
                   },
                   {
                       "path":  "Apps.ps1",
-                      "size":  10867,
-                      "sha256":  "4a8b5d25ed827d0f4e3a105e687deec611073cf35b25c7c4aa59c8c7d5978740"
+                      "size":  13355,
+                      "sha256":  "35cafa573137115740eb56e5b6abb063e4e79d8411fb92f9c5dbe81401feccc3"
+                  },
+                  {
+                      "path":  "Nvidia.ps1",
+                      "size":  51275,
+                      "sha256":  "3c36a88b32027ac4f820c8ba33235e08009057723cc7cf11e2fc0f4b017c579a"
+                  },
+                  {
+                      "path":  "Vibrance.ps1",
+                      "size":  6645,
+                      "sha256":  "7822de44014aa49be61e3ff541f91c1d781e4097628264f158932e773b6920c2"
+                  },
+                  {
+                      "path":  "Notify.ps1",
+                      "size":  5527,
+                      "sha256":  "e80674d5c54126eb13cbabb34546efcfe820a035db3e3f4a9b01f978c8945d6d"
                   },
                   {
                       "path":  "web/index.html",
@@ -18,8 +33,13 @@
                   },
                   {
                       "path":  "web/bridge.js",
-                      "size":  6368,
-                      "sha256":  "eed96944bc6eb47973ea8525748479cbbfdbfdc76f537496c05e459ef8baaf7b"
+                      "size":  11323,
+                      "sha256":  "bc0929cf8c7f58751e0751b132cd4a07306c267496577c1d878e02daf583e99d"
+                  },
+                  {
+                      "path":  "web/notify.html",
+                      "size":  2837,
+                      "sha256":  "9c000e3614d7febdc33e4983ec7e568e4bc824fc605599678721365f3f15f21e"
                   },
                   {
                       "path":  "web/cullewie.ico",

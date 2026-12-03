@@ -5,6 +5,7 @@
 #   -List          the apps as JSON (name, installed version, whether this script updates it); changes nothing, no download
 #   -Check         -List plus the newest version on each vendor's page, for the apps this script updates
 #   -Only <names>  installs / updates only these apps (names as in $Apps)
+# The list also has the NVIDIA driver (Nvidia.ps1 -Info); Nvidia.ps1 updates it, -Only does not take it.
 param([string[]]$Only = @(), [switch]$List, [switch]$Check)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar made a 168 MB download take minutes
@@ -161,6 +162,9 @@ if ($List -or $Check) {
         }
         [pscustomobject]$row
     }
+    # the NVIDIA driver, last: its update restarts the PC (Nvidia.ps1 installs it, not this script)
+    $nv = & (Join-Path $PSScriptRoot 'Nvidia.ps1') -Info -Online:$Check
+    if ($nv) { $rows = @($rows) + @($nv) }
     ConvertTo-Json -InputObject @($rows) -Depth 3 -Compress
     exit 0
 }
