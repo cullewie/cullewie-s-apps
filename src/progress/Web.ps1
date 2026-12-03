@@ -328,10 +328,8 @@ function Send-Init {
             $init.screen = 'done'; $init.groups = [object[]](Get-Groups)
             $script:InitAfterApps = $init
             Start-AppsThen { $script:DoneShown = $true; Send-Page $script:InitAfterApps }
-            if (-not $TestLogs) { Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$(Join-Path $PSScriptRoot 'UI.ps1')`"", '-Shortcut') -WindowStyle Hidden }
             return
         }
-        if (-not $TestLogs) { Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$(Join-Path $PSScriptRoot 'UI.ps1')`"", '-Shortcut') -WindowStyle Hidden }
         Send-Page $init
         return
     }
