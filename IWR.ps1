@@ -15,9 +15,9 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $previousSecurityProtocol = [Net.ServicePointManager]::SecurityProtocol
 $Repository = 'cullewie/cullewie-s-apps'
-$PayloadCommit = '2c2b68097e62be388abcd0f29897ef5de56fef81'
+$PayloadCommit = '802d0a2870682aa9dd63c8d71ca8dd30a86d6fee'
 $ManifestSha256 = '98c9c467a4de9aa78ad4c0174f3c8e4ea06e39b4071d6ff49c75338a794d345e'
-$SetupManifestSha256 = '0c2835f2fb631b91ec12f252f2153dc6e86350d146b5ee271bd441a9d4a631d3'
+$SetupManifestSha256 = 'bbea2d2a0cba44ade866641d02af1bef94a2dbaba81a9d71c0b073d764b9a5d6'
 # the files live in the repo's src folder; the manifests' paths are relative to it (the installed layout)
 $RawRoot = 'https://raw.githubusercontent.com/' + $Repository + '/' + $PayloadCommit + '/src'
 $stage = $null
@@ -90,6 +90,11 @@ try {
         $s.Save()
         # "Run as administrator" (the shell link's SLDF_RUNAS_USER flag)
         $bytes = [IO.File]::ReadAllBytes($lnk); $bytes[0x15] = $bytes[0x15] -bor 0x20; [IO.File]::WriteAllBytes($lnk, $bytes)
+        # one entry: an older setup also made "cullewie" (its settings window) with its own icon; both go
+        Remove-Item -LiteralPath (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\cullewie.lnk') -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath (Join-Path $iconDir 'cullewie.ico') -Force -ErrorAction SilentlyContinue
+        # Explorer keeps showing an entry's old icon (a blank page) until its icon cache is refreshed
+        try { & (Join-Path $env:SystemRoot 'System32\ie4uinit.exe') -show } catch { }
     }
     catch { Write-Host "Start menu entry not made: $($_.Exception.Message)" -ForegroundColor Yellow }
 
