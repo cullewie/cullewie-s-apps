@@ -607,7 +607,7 @@ $xaml = @'
               <Grid x:Name="WelcomeLogo" Width="112" Height="112" HorizontalAlignment="Center"/>
               <TextBlock Text="cullewie's apps" FontSize="30" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI" HorizontalAlignment="Center" Margin="0,26,0,10"/>
               <TextBlock x:Name="WelcomeSub" Width="470" FontSize="14" Foreground="#A0A6AD" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" LineHeight="21"
-                         Text="Windows güncellemelerini ve gerekli uygulamaları kurar, ekran kartı sürücüsünü yeniler. Oyun için güç ve sistem ayarlarını düzenler."/>
+                         Text="Gerekli uygulamaları kurar, ekran kartı sürücüsünü yeniler. Oyun için güç ve sistem ayarlarını düzenler."/>
               <Button x:Name="WelcomeGo" Style="{StaticResource RimGo}" Content="Başla" HorizontalAlignment="Center" Margin="0,30,0,0" MinWidth="150"/>
             </StackPanel>
             <DockPanel x:Name="WelcomeP2" Visibility="Collapsed" Margin="40,10,40,0">
