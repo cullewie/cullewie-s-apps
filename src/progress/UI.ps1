@@ -13,8 +13,7 @@
 #   -Vanilla             starts Vanilla Mode without the mode screen (IWR.ps1: CULLEWIE_MODE=vanilla)
 #   -Continue            logon task after a Windows Update restart: starts the full setup again in the saved mode
 #   -Demo                plays the setup through on a timer and changes nothing on the PC (to look at the window)
-#   -Shortcut            makes the Start menu entry and exits (Web.ps1 calls it when the setup is done)
-param([switch]$Resume, [string]$SafeScript = '', [switch]$Done, [string]$Snapshot = '', [switch]$Auto, [switch]$Vanilla, [switch]$Continue, [switch]$Demo, [switch]$Shortcut,
+param([switch]$Resume, [string]$SafeScript = '', [switch]$Done, [string]$Snapshot = '', [switch]$Auto, [switch]$Vanilla, [switch]$Continue, [switch]$Demo,
       [ValidateSet('', 'Kurulum', 'Sistem', 'Ekran', 'Kayitlar')][string]$Page = '')
 
 $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -956,43 +955,12 @@ $win.Add_SourceInitialized({
     catch { }
 })
 
-# the icon (title bar, taskbar, Alt+Tab, the Start menu entry): the logo tile (New-LogoBitmap, defined with the Kurulum page)
-function New-AppIcon([int]$Size) { New-LogoBitmap $Size }
 # the progress also shows on the taskbar button: green while it runs, red when a step fails
 $win.TaskbarItemInfo = New-Object Windows.Shell.TaskbarItemInfo
 # the release this window runs from (Releases\<id>), shown under the sidebar
 $releaseLeaf = Split-Path $PSScriptRoot -Leaf
 $script:InRelease = (Split-Path (Split-Path $PSScriptRoot -Parent) -Leaf) -eq 'Releases'
 $ui.VersionText.Text = if ($script:InRelease) { "Sürüm $releaseLeaf" } else { 'Geliştirme kopyası' }
-
-# the Start menu entry (cullewie), always for this release: it opens the Sistem page and asks for administrator rights
-# (the toolkit's folder is readable only by administrators). Only from an installed release, never from a test copy
-function Install-AppShortcut {
-    if (-not $script:InRelease -or $Snapshot) { return }
-    try {
-        $iconDir = Join-Path $env:ProgramFiles 'cullewie'
-        New-Item -ItemType Directory -Force -Path $iconDir | Out-Null
-        $ico = Join-Path $iconDir 'cullewie.ico'
-        # an .ico holding one 256 px PNG (Windows reads PNG frames in .ico files)
-        $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
-        $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create((New-AppIcon 256)))
-        $ms = New-Object IO.MemoryStream; $enc.Save($ms); $png = $ms.ToArray()
-        $head = New-Object byte[] 22
-        $head[2] = 1; $head[4] = 1; $head[10] = 1; $head[12] = 32
-        [BitConverter]::GetBytes([int]$png.Length).CopyTo($head, 14); [BitConverter]::GetBytes([int]22).CopyTo($head, 18)
-        [IO.File]::WriteAllBytes($ico, [byte[]]($head + $png))
-        $lnk = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\cullewie.lnk'
-        $shell = New-Object -ComObject WScript.Shell
-        $s = $shell.CreateShortcut($lnk)
-        $s.TargetPath = $ps
-        $s.Arguments = "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Page Sistem"
-        $s.IconLocation = "$ico,0"; $s.Description = 'cullewie'; $s.WindowStyle = 7
-        $s.Save()
-        # "Run as administrator" (the shell link's SLDF_RUNAS_USER flag)
-        $bytes = [IO.File]::ReadAllBytes($lnk); $bytes[0x15] = $bytes[0x15] -bor 0x20; [IO.File]::WriteAllBytes($lnk, $bytes)
-    }
-    catch { }
-}
 
 $script:Icons = @{
     refresh = 'M 20 12 a 8 8 0 1 1 -2.6 -5.9 L 20 8.5 M 20 3.5 v 5 h -5'
@@ -1117,7 +1085,7 @@ function New-LogoIcon {
     $dec = New-Object Windows.Media.Imaging.IconBitmapDecoder $ms, ([Windows.Media.Imaging.BitmapCreateOptions]::None), ([Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
     $dec.Frames[0]
 }
-# the logo as a picture (taskbar, Alt+Tab, the Start menu entry)
+# the logo as a picture (taskbar, Alt+Tab)
 # small sizes (32 px and below): the flat logo, as in the preview: a plain ice tile and the dark mark, no surface
 function New-LogoFlat([double]$Size, [string]$Frame = $script:LogoFrame) {
     $k = $Size / 96; $c = [Cullewie.Fx]::Recolor('#c49a2a')
@@ -1685,7 +1653,6 @@ function Show-Done {
         $ui.DoneSub.Text = 'Bilgisayar kullanıma hazır.'
     }
     $ui.VibranceValue.Text = '%' + [int]$ui.Vibrance.Value
-    Install-AppShortcut
 }
 # the mode screen tells when the last setup ran
 function Enter-Kurulum([switch]$First) {
@@ -1940,8 +1907,6 @@ if ($script:IconBytes) { [IO.File]::WriteAllBytes((Join-Path $Snapshot 'cullewie
     return
 }
 
-# -Shortcut (Web.ps1 -Done): only the Start menu entry, no window
-if ($Shortcut) { Install-AppShortcut; return }
 $script:AppMode = [bool]$Page -and $Page -ne 'Kurulum'
 if ($Demo) {
     $win.Title = "cullewie's apps · önizleme"
@@ -1980,7 +1945,6 @@ elseif ($Resume -or $SafeScript) {
 else {
     Show-Page $(if ($Page) { $Page } else { 'Kurulum' })
     if (-not $script:AppMode) { Show-Screen 'WelcomeScreen' }
-    Install-AppShortcut
 }
 [void]$win.ShowDialog()
 }
