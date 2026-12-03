@@ -127,12 +127,26 @@ function Start-Install([string[]]$Names) {
     $script:RunTimer.Start()
 }
 
+# the page's files, read once here (see WebResourceRequested below)
+$script:WebFiles = @{}
+Get-ChildItem -LiteralPath $Folder -File | ForEach-Object { $script:WebFiles[$_.Name.ToLowerInvariant()] = [IO.File]::ReadAllBytes($_.FullName) }
 $wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
     if (-not $e.IsSuccess) { $script:NoWebView = $true; $win.Close(); return }
     $c = $wv.CoreWebView2
     $c.Settings.AreDevToolsEnabled = $false; $c.Settings.IsStatusBarEnabled = $false; $c.Settings.AreDefaultContextMenusEnabled = $false
     $c.Settings.IsZoomControlEnabled = $false; $c.Settings.AreBrowserAcceleratorKeysEnabled = $false
-    $c.SetVirtualHostNameToFolderMapping('app.cullewie', $Folder, [Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind]::Deny)
+    # the page's files come from this process, not from the folder: the folder is readable only by administrators and
+    # SYSTEM, and WebView2's own processes run sandboxed, so a folder mapping cannot read it (ERR_FILE_NOT_FOUND)
+    $c.AddWebResourceRequestedFilter('https://app.cullewie/*', [Microsoft.Web.WebView2.Core.CoreWebView2WebResourceContext]::All)
+    $c.Add_WebResourceRequested({ param($s2, $a)
+        $name = ([Uri]$a.Request.Uri).AbsolutePath.TrimStart('/').ToLowerInvariant()
+        $bytes = $script:WebFiles[$name]
+        if ($bytes) {
+            $type = switch ([IO.Path]::GetExtension($name)) { '.html' { 'text/html; charset=utf-8' } '.js' { 'text/javascript; charset=utf-8' } '.ico' { 'image/x-icon' } default { 'application/octet-stream' } }
+            $a.Response = $s2.Environment.CreateWebResourceResponse((New-Object IO.MemoryStream (, $bytes)), 200, 'OK', "Content-Type: $type")
+        }
+        else { $a.Response = $s2.Environment.CreateWebResourceResponse($null, 404, 'Not Found', '') }
+    })
     # links (the X button) open in the default browser, never inside the window
     $c.Add_NewWindowRequested({ param($s2, $a) $a.Handled = $true; if ($a.Uri -like 'https://*') { Start-Process $a.Uri } })
     $c.Add_WebMessageReceived({ param($s2, $m)
