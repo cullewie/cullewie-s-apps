@@ -8,6 +8,7 @@ param()
 #  2. Registers a logon task (cullewie-apps) of its own. It does nothing until cullewie-s-progress has finished (its run
 #     has a Ready line and the PC has restarted since), then checks the files again, opens the apps window, which
 #     installs the apps by itself, and removes itself.
+#     A second logon task (cullewie-apps-check) looks for a newer NVIDIA driver at every sign-in (Notify.ps1).
 #  3. Starts cullewie-s-progress with CULLEWIE_AUTO=all-in: All-in runs by itself. cullewie-s-progress knows nothing
 #     about the apps.
 & {
@@ -15,8 +16,8 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $previousSecurityProtocol = [Net.ServicePointManager]::SecurityProtocol
 $Repository = 'cullewie/cullewie-s-apps'
-$PayloadCommit = '9079fded55427179346de495b559fb668d773026'
-$ManifestSha256 = 'e462f4339675d9842dd2eb584efa303b933778e1e258dafc6269ee25d13b23c4'
+$PayloadCommit = 'f93c6451143b47bcc88536b7b22a17d7669f93a4'
+$ManifestSha256 = '0fa85e30b4e2c6064316ba91ff48748c128d1c0b5c6b269d81f3b444d3023204'
 $RawRoot = 'https://raw.githubusercontent.com/' + $Repository + '/' + $PayloadCommit
 $ProgressIwr = 'https://github.com/cullewie/cullewie-s-progress/raw/refs/heads/main/IWR.ps1'
 $stage = $null
@@ -63,7 +64,7 @@ try {
         if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne ([string]$entry.sha256).ToUpperInvariant()) { throw "SHA-256 mismatch: $rel" }
     }
     # in place: the old program files go (the TeamSpeak marker and the install logs stay)
-    foreach ($old in 'Install.ps1', 'Install.sha256', 'Apps.ps1', 'manifest.json', 'web', 'WebView2') {
+    foreach ($old in 'Install.ps1', 'Install.sha256', 'Apps.ps1', 'Nvidia.ps1', 'Vibrance.ps1', 'Notify.ps1', 'manifest.json', 'web', 'WebView2') {
         Remove-Item -LiteralPath (Join-Path $dir $old) -Recurse -Force -ErrorAction SilentlyContinue
     }
     Get-ChildItem -LiteralPath $stage | Move-Item -Destination $dir -Force
@@ -119,6 +120,12 @@ Remove-Item -LiteralPath `$MyInvocation.MyCommand.Path -Force -ErrorAction Silen
     $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType Interactive -RunLevel Highest
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
     Register-ScheduledTask -TaskName 'cullewie-apps' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    # every sign-in: a newer NVIDIA driver on NVIDIA's site shows a small box at the bottom right (Notify.ps1)
+    $checkAction = New-ScheduledTaskAction -Execute $ps -Argument "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $dir 'Notify.ps1')`""
+    $checkTrigger = New-ScheduledTaskTrigger -AtLogOn -User $identity.Name
+    $checkTrigger.Delay = 'PT1M'
+    $checkSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+    Register-ScheduledTask -TaskName 'cullewie-apps-check' -Action $checkAction -Trigger $checkTrigger -Principal $principal -Settings $checkSettings -Force | Out-Null
     Write-Host "Verified apps release: $($PayloadCommit.Substring(0, 12)). The apps install after the setup has finished." -ForegroundColor Green
     $env:CULLEWIE_AUTO = 'all-in'
     Remove-Item Env:\CULLEWIE_MODE, Env:\CULLEWIE_APPS -ErrorAction SilentlyContinue
