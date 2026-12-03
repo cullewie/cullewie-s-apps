@@ -28,13 +28,13 @@
                   },
                   {
                       "path":  "web/index.html",
-                      "size":  180264,
-                      "sha256":  "a8aa4a10940b2adde58b314422763131dc59795e60ee903b17dd9f296c7474c6"
+                      "size":  180421,
+                      "sha256":  "da0972a8e8d1cc22e360366661ab975b739f99919239945ae08f85036ea060ba"
                   },
                   {
                       "path":  "web/bridge.js",
-                      "size":  11323,
-                      "sha256":  "bc0929cf8c7f58751e0751b132cd4a07306c267496577c1d878e02daf583e99d"
+                      "size":  12450,
+                      "sha256":  "7337b13dd61740147e33218801a653dd7b897b13be3d5ea0aa36786fb664a091"
                   },
                   {
                       "path":  "web/notify.html",

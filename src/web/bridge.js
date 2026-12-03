@@ -16,7 +16,9 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    .aprow .stt.bad { color: #f0a29a; } .aprow .stt.bad .dt { background: #e05a4f; box-shadow: 0 0 6px rgba(224,90,79,.6); }`;
+    .aprow .stt.bad { color: #f0a29a; } .aprow .stt.bad .dt { background: #e05a4f; box-shadow: 0 0 6px rgba(224,90,79,.6); }
+    .aploading { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--mut); font-size: 13px; }
+    .aploading i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.1); border-top-color: var(--acc); animation: rot .8s linear infinite; }`;
   document.head.appendChild(css);
 
   // the rows: what Install.ps1 -List / -Check said about each app
@@ -50,9 +52,22 @@
     const fails = R.run.filter((n) => apRun[n] && apRun[n].st === 'fail').length;
     if (apPhase === 'done' && fails) $('apcount').textContent = fails + ' uygulama kurulamadı';
   };
+  // until Apps.ps1 has read this PC (Install.ps1 -List, a few seconds): a short wait, never the preview's made-up apps
+  function loading() {
+    apRun = {}; apPhase = 'load'; apSel = new Set(); document.body.classList.remove('aprun');
+    $('aptitle').textContent = 'Uygulamaların';
+    $('apsub').textContent = 'Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.';
+    $('apright').innerHTML = '';
+    $('aplist').innerHTML = '<div class="aploading"><i></i>Bu bilgisayardaki uygulamalar okunuyor…</div>';
+    $('apcount').textContent = ''; $('apnote').textContent = '';
+    $('apgotx').textContent = 'Kur'; $('apgo').classList.add('off');
+    $('apbar').style.width = '0%';
+    apMark(false);
+  }
   const baseScreen = renderAppsScreen;
   renderAppsScreen = () => {
-    if (R.demo || !R.list) { baseScreen(); return; }
+    if (R.demo) { baseScreen(); return; }
+    if (!R.list) { loading(); return; }
     apRun = {}; apPhase = 'pick'; document.body.classList.remove('aprun');
     load(R.list);
     apSel = new Set(APPS.filter(needs).map((a) => a.n));
@@ -102,6 +117,7 @@
     renderApps();
   }
   $('apgo').onclick = () => {
+    if (apPhase === 'load') return;
     if (apPhase === 'pick' && apSel.size) apStart();
     else if (apPhase !== 'run') { if (R.demo) renderAppsScreen(); else post({ cmd: 'close' }); }
   };
@@ -134,5 +150,6 @@
     done(m) { R.run.forEach((n) => { if (apRun[n] && !['ok', 'fail', 'reboot'].includes(apRun[n].st)) { apRun[n].st = 'fail'; apRun[n].detail = 'Kurulum yarıda kaldı.'; } }); finish(m); }
   };
   wv.addEventListener('message', (e) => { const m = e.data; if (m && H[m.type]) H[m.type](m); });
+  show('apps');
   post({ cmd: 'hello' });
 })();

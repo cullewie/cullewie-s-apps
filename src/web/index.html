@@ -1564,7 +1564,8 @@ $('bgsel').value = q.get('bg') || 'ice';
 const setBg = v => document.body.classList.toggle('bgice', v === 'ice');
 setBg($('bgsel').value); $('bgsel').onchange = () => setBg($('bgsel').value);
 document.querySelectorAll('[data-app]').forEach(b => b.onclick = () => setApp(b.dataset.app));
-if (q.get('app') === 'apps') setApp('apps');
+// in the apps window (WebView2) bridge.js opens the apps screen: a short wait first, then this PC's apps
+if (q.get('app') === 'apps') { if (!(window.chrome && window.chrome.webview)) setApp('apps'); }
 else { document.querySelector('[data-app="progress"]').classList.add('on'); show(q.get('s') || 'welcome'); }
 </script>
 <script src="bridge.js"></script>
