@@ -1,0 +1,163 @@
+﻿# cullewie's apps: the apps window. WebView2 (the Edge engine in Windows 11) draws web\index.html, built from the
+# design preview, so the window looks exactly like it. This script runs Install.ps1 and tells the page what happens;
+# the page tells this script what the user picked (postMessage, JSON both ways). Run as administrator.
+#   (no switch)          the list: missing apps and newer versions are picked; Kur installs them
+#   -Auto                the logon task after cullewie-s-progress: the same, and the install starts by itself
+#   -Demo                the page plays the install through by itself; nothing is downloaded or installed
+#   -Installer <path>    tests: runs that script in place of Install.ps1
+param([switch]$Auto, [switch]$Demo, [string]$Installer = '', [string]$Folder = '')
+
+$ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+# Install.ps1 -List answers in UTF-8 (Turkish letters in its messages)
+try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch { }
+if (-not $Installer) { $Installer = Join-Path $PSScriptRoot 'Install.ps1' }
+if (-not $Folder) { $Folder = Join-Path $PSScriptRoot 'web' }
+$script:Worker = $null; $script:Checker = $null; $script:OutFile = ''; $script:OutSeen = 0
+
+try {
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+# its own taskbar button with the logo, not one grouped under PowerShell (set before the window exists)
+try {
+    Add-Type -Namespace Cullewie -Name AppsShell -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SetCurrentProcessExplicitAppUserModelID(string id);'
+    [void][Cullewie.AppsShell]::SetCurrentProcessExplicitAppUserModelID('Cullewie.Apps')
+}
+catch { }
+$wv2 = Join-Path $PSScriptRoot 'WebView2'
+Add-Type -Path (Join-Path $wv2 'Microsoft.Web.WebView2.Core.dll')
+Add-Type -Path (Join-Path $wv2 'Microsoft.Web.WebView2.Wpf.dll')
+[Microsoft.Web.WebView2.Core.CoreWebView2Environment]::SetLoaderDllFolderPath($wv2)
+$ErrorActionPreference = 'Continue'
+
+$win = New-Object Windows.Window
+$win.Title = "cullewie's apps"; $win.Width = 1060; $win.Height = 680
+$win.WindowStyle = 'None'; $win.ResizeMode = 'CanMinimize'; $win.WindowStartupLocation = 'CenterScreen'
+$win.Background = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromRgb(6, 7, 8))
+$ico = Join-Path $Folder 'cullewie.ico'
+if (Test-Path -LiteralPath $ico) { try { $win.Icon = (New-Object Windows.Media.Imaging.IconBitmapDecoder ([Uri]$ico), ([Windows.Media.Imaging.BitmapCreateOptions]::None), ([Windows.Media.Imaging.BitmapCacheOption]::OnLoad)).Frames[0] } catch { } }
+$win.TaskbarItemInfo = New-Object Windows.Shell.TaskbarItemInfo
+$wv = New-Object Microsoft.Web.WebView2.Wpf.WebView2
+$cp = New-Object Microsoft.Web.WebView2.Wpf.CoreWebView2CreationProperties
+$cp.UserDataFolder = Join-Path $env:LOCALAPPDATA 'cullewie\WebView2'
+$wv.CreationProperties = $cp
+$wv.DefaultBackgroundColor = [Drawing.Color]::FromArgb(255, 6, 7, 8)
+$win.Content = $wv
+
+function Send-Page($Message) {
+    try { $wv.CoreWebView2.PostWebMessageAsJson((ConvertTo-Json -InputObject $Message -Depth 6 -Compress)) } catch { }
+}
+# Install.ps1 in its own hidden PowerShell; what it prints goes to a file this window reads
+function Start-Installer([string]$Arguments) {
+    $out = Join-Path $env:TEMP ('cullewie-apps-' + [guid]::NewGuid().ToString('N') + '.txt')
+    $cmd = "& '$($Installer.Replace("'", "''"))' $Arguments"
+    $p = Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd) -WindowStyle Hidden -RedirectStandardOutput $out -PassThru
+    @{ Process = $p; Out = $out }
+}
+function Read-Out([string]$Path) {
+    try {
+        $fs = New-Object IO.FileStream $Path, 'Open', 'Read', 'ReadWrite'
+        try { $sr = New-Object IO.StreamReader $fs, ([Text.Encoding]::UTF8); $sr.ReadToEnd() } finally { $fs.Dispose() }
+    }
+    catch { '' }
+}
+# the JSON line of -List / -Check
+function Get-ListFrom([string]$Text) {
+    $line = @($Text -split "`r?`n" | Where-Object { $_.TrimStart().StartsWith('[') }) | Select-Object -Last 1
+    if (-not $line) { return @() }
+    # PowerShell 5.1 returns a JSON array as one object: its items, one by one
+    @(($line | ConvertFrom-Json) | ForEach-Object { $_ })
+}
+function Get-List {
+    $o = & $ps -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '$($Installer.Replace("'", "''"))' -List"
+    Get-ListFrom ($o -join "`n")
+}
+
+# ---------- Güncellemeleri denetle ----------
+$script:CheckTimer = New-Object Windows.Threading.DispatcherTimer
+$script:CheckTimer.Interval = [TimeSpan]::FromMilliseconds(400)
+$script:CheckTimer.Add_Tick({
+    if (-not $script:Checker.Process.HasExited) { return }
+    $script:CheckTimer.Stop()
+    $list = Get-ListFrom (Read-Out $script:Checker.Out)
+    Remove-Item -LiteralPath $script:Checker.Out -Force -ErrorAction SilentlyContinue
+    Send-Page @{ type = 'checked'; list = [object[]]$list }
+})
+
+# ---------- Kur ----------
+# lines Install.ps1 prints: "<app> indiriliyor...", "<app> kuruluyor...", "##step<TAB><app> - <result><TAB>PASS|FAIL<TAB><detail>"
+function Read-InstallLines {
+    $all = @((Read-Out $script:OutFile) -split "`r?`n")
+    $end = $all.Count - 1   # the last piece may be a line still being written
+    for ($i = $script:OutSeen; $i -lt $end; $i++) {
+        $l = $all[$i]
+        if ($l -match '^##step\t(.+) - (.+?)\t(PASS|FAIL)(?:\t(.*))?$') {
+            $name = $Matches[1]; $result = $Matches[2]; $detail = [string]$Matches[4]
+            if ($Matches[3] -eq 'FAIL') { Send-Page @{ type = 'app'; name = $name; st = 'fail'; detail = $detail } }
+            else { Send-Page @{ type = 'app'; name = $name; st = 'ok'; same = ($result -eq 'zaten vardı'); detail = $detail } }
+            $script:Done++
+            $win.TaskbarItemInfo.ProgressValue = $script:Done / [math]::Max(1, $script:Total)
+        }
+        elseif ($l -match '^(.+) indiriliyor\.\.\.$') { Send-Page @{ type = 'app'; name = $Matches[1]; st = 'dl' } }
+        elseif ($l -match '^(.+) kuruluyor\.\.\.$') { Send-Page @{ type = 'app'; name = $Matches[1]; st = 'in' } }
+        elseif ($l -match 'Chipset sürücüsü için') { $script:Restart = $true }
+    }
+    $script:OutSeen = [math]::Max($script:OutSeen, $end)
+}
+$script:RunTimer = New-Object Windows.Threading.DispatcherTimer
+$script:RunTimer.Interval = [TimeSpan]::FromMilliseconds(300)
+$script:RunTimer.Add_Tick({
+    $exited = $script:Worker.HasExited
+    Read-InstallLines
+    if (-not $exited) { return }
+    $script:OutSeen = 0; $script:Done = 0; Read-InstallLines   # the whole output once more, last line included
+    $script:RunTimer.Stop()
+    $win.TaskbarItemInfo.ProgressState = 'None'
+    Send-Page @{ type = 'done'; restart = [bool]$script:Restart }
+})
+function Start-Install([string[]]$Names) {
+    if ($script:Worker -and -not $script:Worker.HasExited) { return }
+    $known = @(Get-List | ForEach-Object Name)
+    $Names = @($Names | Where-Object { $_ -in $known })
+    if (-not $Names.Count) { Send-Page @{ type = 'done'; restart = $false }; return }
+    $quoted = ($Names | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ','
+    $r = Start-Installer "-Only $quoted"
+    $script:Worker = $r.Process; $script:OutFile = $r.Out; $script:OutSeen = 0
+    $script:Total = $Names.Count; $script:Done = 0; $script:Restart = $false
+    $win.TaskbarItemInfo.ProgressState = 'Normal'; $win.TaskbarItemInfo.ProgressValue = 0
+    $script:RunTimer.Start()
+}
+
+$wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
+    if (-not $e.IsSuccess) { $script:NoWebView = $true; $win.Close(); return }
+    $c = $wv.CoreWebView2
+    $c.Settings.AreDevToolsEnabled = $false; $c.Settings.IsStatusBarEnabled = $false; $c.Settings.AreDefaultContextMenusEnabled = $false
+    $c.Settings.IsZoomControlEnabled = $false; $c.Settings.AreBrowserAcceleratorKeysEnabled = $false
+    $c.SetVirtualHostNameToFolderMapping('app.cullewie', $Folder, [Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind]::Deny)
+    # links (the X button) open in the default browser, never inside the window
+    $c.Add_NewWindowRequested({ param($s2, $a) $a.Handled = $true; if ($a.Uri -like 'https://*') { Start-Process $a.Uri } })
+    $c.Add_WebMessageReceived({ param($s2, $m)
+        $msg = $null; try { $msg = $m.WebMessageAsJson | ConvertFrom-Json } catch { return }
+        try {
+            switch ($msg.cmd) {
+                'hello' { Send-Page @{ type = 'init'; demo = [bool]$Demo; auto = [bool]$Auto; list = [object[]](Get-List) } }
+                'check' { if (-not $script:Checker -or $script:Checker.Process.HasExited) { $script:Checker = Start-Installer '-Check'; $script:CheckTimer.Start() } }
+                'install' { if (-not $Demo) { Start-Install @($msg.names) } }
+                'close' { $win.Close() }
+                'min' { $win.WindowState = 'Minimized' }
+                'drag' { try { $win.DragMove() } catch { } }
+            }
+        }
+        catch { }
+    })
+    $c.Navigate("https://app.cullewie/index.html?app=apps&rim=gold")
+})
+# closing the window while it installs: the install runs on to the end, hidden
+$win.Add_Loaded({ [void]$wv.EnsureCoreWebView2Async($null) })
+$win.Add_ContentRendered({ $win.Topmost = $true; $win.Activate(); $win.Topmost = $false })
+[void]$win.ShowDialog()
+if ($script:NoWebView) { throw 'WebView2 did not start' }
+}
+catch {
+    # no window: with -Auto the apps are installed anyway, in a console that shows Install.ps1's own lines
+    if ($Auto -and -not $script:Worker -and -not $Demo) { & $ps -NoLogo -NoProfile -ExecutionPolicy Bypass -File $Installer }
+}

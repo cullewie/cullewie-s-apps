@@ -1,0 +1,45 @@
+{
+    "schemaVersion":  1,
+    "files":  [
+                  {
+                      "path":  "Install.ps1",
+                      "size":  17848,
+                      "sha256":  "fe78b0b9fbf5432db2c86e3b534077cd9d5f9509e6e3a998fdc0994529272cab"
+                  },
+                  {
+                      "path":  "Apps.ps1",
+                      "size":  9736,
+                      "sha256":  "dd3364b8fba0d4f8a6cb794c711b3f92edd3c72c1ece5a3184c4f82f7bcca5eb"
+                  },
+                  {
+                      "path":  "web/index.html",
+                      "size":  180264,
+                      "sha256":  "a8aa4a10940b2adde58b314422763131dc59795e60ee903b17dd9f296c7474c6"
+                  },
+                  {
+                      "path":  "web/bridge.js",
+                      "size":  6368,
+                      "sha256":  "eed96944bc6eb47973ea8525748479cbbfdbfdc76f537496c05e459ef8baaf7b"
+                  },
+                  {
+                      "path":  "web/cullewie.ico",
+                      "size":  138226,
+                      "sha256":  "6bae5d15aac80155d6bef34b26967976b39fe7794211226edb95a3aba5cd13ac"
+                  },
+                  {
+                      "path":  "WebView2/Microsoft.Web.WebView2.Core.dll",
+                      "size":  703328,
+                      "sha256":  "43319abb99f77a74cc7e05c987e8e3dc9029bfd95bb2bbb9eef61c4976998313"
+                  },
+                  {
+                      "path":  "WebView2/Microsoft.Web.WebView2.Wpf.dll",
+                      "size":  86368,
+                      "sha256":  "bacbc2252b260d20329b8bedc09390e61df21b7e8aef3fc1411862d86ddbae03"
+                  },
+                  {
+                      "path":  "WebView2/WebView2Loader.dll",
+                      "size":  195424,
+                      "sha256":  "37996d81f0f3a13e93549f74f722fce25d70b00e93e4a470c34b75d7231bfd1d"
+                  }
+              ]
+}

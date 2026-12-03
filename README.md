@@ -8,7 +8,11 @@ Başlat menüsünde **PowerShell**'e sağ tıkla, **Yönetici olarak çalıştı
 iwr 'https://github.com/cullewie/cullewie-s-apps/raw/refs/heads/main/IWR.ps1' -useb | iex
 ```
 
-Pencere açılır, All-in mod sormadan başlar. Önce bekleyen Windows güncellemeleri kurulur; gerekirse bilgisayar yeniden başlar ve kurulum kendiliğinden devam eder. Bilgisayar birkaç kez kendiliğinden yeniden başlar; her açılışta oturum açman yeterli. Son açılışta uygulamalar kurulur, her biri pencerede kendi satırında görünür. Uygulamalardan sonra hizmet ayarları bir kez daha uygulanır, çünkü bazı kurulumlar (örneğin Chrome) Windows Update hizmetlerini geri açabiliyor. Sonra dijital canlılık sorulur, disk temizlenir ve bilgisayar son kez yeniden başlar.
+All-in mod sormadan başlar ve kendi penceresinde sonuna kadar ilerler; her yeniden başlatmada oturum açman yeterli. All-in tamamen bitip bilgisayar son kez yeniden başladıktan sonra, oturum açınca **cullewie's apps** penceresi açılır ve eksik ya da güncellenecek uygulamaları kendiliğinden kurar. Bunu kendi oturum açma görevi yapar (**cullewie-apps**); işi bitince kendini siler.
+
+Pencereyi sonradan Başlat menüsündeki **cullewie's apps** ile açabilirsin: kurulu sürümleri gösterir, **Güncellemeleri denetle** ile yenilerini arar, seçtiklerini **Kur** ile kurar.
+
+Bazı kurulumlar (örneğin Chrome) kapatılmış hizmetleri geri açabiliyor. Bu yüzden uygulamalardan önce her hizmetin başlangıç türü kaydedilir, sonra hepsi eski haline döndürülür.
 
 All-in bitince Microsoft Store kaldırılmış, winget kilitlenmiş, Windows Update kapalı olur. Uygulamalar winget kullanmaz, doğrudan üreticinin sunucusundan iner.
 
@@ -24,11 +28,9 @@ All-in bitince Microsoft Store kaldırılmış, winget kilitlenmiş, Windows Upd
 
 Hepsi üreticinin kendi sunucusundan, en güncel sürümüyle iner ve dijital imzası kontrol edilir. Zaten kurulu olanlar atlanır.
 
-## Sonradan kurmak ve güncellemek
+## Seçenekler
 
-Kurulumdan sonra Başlat menüsündeki **cullewie** uygulamasının **Paketler** sayfası bu listeyi gösterir. Her uygulamanın kurulu sürümünü ve en yeni sürümünü görürsün; eksik olanı kurabilir, eskiyeni güncelleyebilirsin. Chrome, Steam, Spotify ve FACEIT AC kendilerini günceller. Her kurulumun kaydı **Kayıtlar** sayfasındadır.
-
-`Install.ps1` bu sayfa için üç seçenek alır:
+`Install.ps1` üç seçenek alır:
 
 - `-List`: uygulamaları ve kurulu sürümlerini JSON olarak verir. Hiçbir şey indirmez ve kurmaz.
 - `-Check`: `-List`'e ek olarak, bu betiğin güncellediği uygulamalar için üreticinin sayfasındaki en yeni sürümü yazar.

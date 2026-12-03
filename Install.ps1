@@ -1,14 +1,14 @@
 ﻿# Installs the owner's apps, each the newest version, straight from the vendor, after checking the file's signature.
-# Run as administrator (IWR.ps1 does this). No winget: it may not work after cullewie-s-progress All-in, and its
+# Run as administrator (IWR.ps1 does this). No winget: it may not work after an All-in setup, and its
 # catalog lags the vendors.
-# cullewie-s-progress's Paketler page runs it too:
+# Switches (used by the cullewie's apps window):
 #   -List          the apps as JSON (name, installed version, whether this script updates it); changes nothing, no download
 #   -Check         -List plus the newest version on each vendor's page, for the apps this script updates
 #   -Only <names>  installs / updates only these apps (names as in $Apps)
 param([string[]]$Only = @(), [switch]$List, [switch]$Check)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar made a 168 MB download take minutes
-# lines go through a pipe to cullewie-s-progress's window, which reads them as UTF-8 (Turkish letters)
+# lines may go through a pipe to a window that reads them as UTF-8 (Turkish letters)
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch { }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
@@ -120,10 +120,10 @@ function Get-InstalledVersion([string]$NamePattern, [string[]]$Exe) {
     if ($hit) { if ($hit.DisplayVersion) { [string]$hit.DisplayVersion } else { '0' } } else { $null }
 }
 
-# one result: kept for the summary, and printed as a row for cullewie-s-progress's window (its extra setup step)
+# one result: kept for the summary, and printed as a ##step row: name - result, PASS or FAIL, the version or the problem (the apps window reads these)
 function Add-Result([string]$Name, [string]$Result, [string]$Detail) {
     $script:results.Add([pscustomobject]@{ Name = $Name; Result = $Result; Detail = $Detail })
-    Write-Host ("##step`t{0} - {1}`t{2}" -f $Name, $Result, $(if ($Result -eq 'HATA') { 'FAIL' } else { 'PASS' }))
+    Write-Host ("##step`t{0} - {1}`t{2}`t{3}" -f $Name, $Result, $(if ($Result -eq 'HATA') { 'FAIL' } else { 'PASS' }), (([string]$Detail) -replace '\s+', ' '))
 }
 
 # ---------- the apps (order is the install order)
@@ -143,7 +143,7 @@ $Apps = @(
 $isAmd = (Get-CimInstance Win32_Processor | Select-Object -First 1).Manufacturer -eq 'AuthenticAMD'
 $markerTs = Join-Path $Root 'teamspeak.txt'   # every TeamSpeak 6 beta reports 6.0.0, so the installed beta is kept here
 
-# the list for the Paketler page: one JSON array on one line, nothing installed
+# the list for the apps window: one JSON array on one line, nothing installed
 if ($List -or $Check) {
     $rows = foreach ($app in $Apps) {
         if ($app.AmdOnly -and -not $isAmd) { continue }
@@ -180,6 +180,9 @@ Start-Transcript -Path (Join-Path $Root ('install-' + (Get-Date -Format 'yyyyMMd
 $results = New-Object System.Collections.Generic.List[object]
 $restart = $false
 
+# every service's start type before the installers run (restored after them)
+$svcBefore = @{}
+foreach ($s in @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue)) { $svcBefore[$s.Name] = $s.StartMode }
 foreach ($app in $Apps) {
     $name = $app.Name
     try {
@@ -234,6 +237,18 @@ foreach ($app in $Apps) {
 Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 
 Write-Host ''
+# installers turn services back on (2026-11-24: right as the Chrome MSI finished, BITS went from disabled to automatic and
+# Windows Update to manual): every service gets back the start type it had before, and one that was disabled is stopped
+foreach ($s in @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue)) {
+    if (-not $svcBefore.ContainsKey($s.Name)) { continue }
+    $was = $svcBefore[$s.Name]
+    if ($s.StartMode -eq $was) { continue }
+    $type = switch ($was) { 'Auto' { 'auto' } 'Manual' { 'demand' } 'Disabled' { 'disabled' } default { '' } }
+    if (-not $type) { continue }
+    & sc.exe config $s.Name start= $type | Out-Null
+    if ($was -eq 'Disabled' -and $s.State -eq 'Running') { Stop-Service -Name $s.Name -Force -ErrorAction SilentlyContinue }
+    Write-Host "Hizmet geri alındı: $($s.Name) ($($s.StartMode) -> $was)"
+}
 foreach ($r in $results) {
     $color = switch ($r.Result) { 'HATA' { 'Red' } 'zaten vardı' { 'Gray' } default { 'Green' } }
     Write-Host ('{0,-12} {1,-12} {2}' -f $r.Name, $r.Result, $r.Detail) -ForegroundColor $color
