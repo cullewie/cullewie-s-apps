@@ -15,9 +15,9 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $previousSecurityProtocol = [Net.ServicePointManager]::SecurityProtocol
 $Repository = 'cullewie/cullewie-s-apps'
-$PayloadCommit = '68cd7017d1ac6a5e6bd6b5df4df6fed54fe68127'
+$PayloadCommit = 'bca7fb48e443af2ab7108f34d718a6d8d3231dd5'
 $ManifestSha256 = '0fa85e30b4e2c6064316ba91ff48748c128d1c0b5c6b269d81f3b444d3023204'
-$SetupManifestSha256 = '7e4ffaee8ec5125c3b15f1572985dbea663872e1cf91977adcf0dee49d400c33'
+$SetupManifestSha256 = '9e05d3a1ed588c377396ce96578e743ae53ea07cd346c7ae4652cbb1511fddcf'
 # the files live in the repo's src folder; the manifests' paths are relative to it (the installed layout)
 $RawRoot = 'https://raw.githubusercontent.com/' + $Repository + '/' + $PayloadCommit + '/src'
 $stage = $null
@@ -76,11 +76,17 @@ try {
     $apps = Join-Path $dir 'Apps.ps1'
     # the Start menu entry: the apps window, as administrator (Install.ps1 needs it)
     try {
+        # the icon goes where Explorer can read it: Explorer runs without administrator rights, so it cannot read the
+        # apps folder (administrators only) and showed a blank page in place of the logo
+        $iconDir = Join-Path $env:ProgramFiles 'cullewie'
+        New-Item -ItemType Directory -Force -Path $iconDir | Out-Null
+        $ico = Join-Path $iconDir 'cullewie-apps.ico'
+        Copy-Item -LiteralPath (Join-Path $dir 'web\cullewie.ico') -Destination $ico -Force
         $lnk = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\cullewie's apps.lnk"
         $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
         $s.TargetPath = $ps
         $s.Arguments = "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$apps`""
-        $s.IconLocation = (Join-Path $dir 'web\cullewie.ico') + ',0'; $s.Description = "cullewie's apps"; $s.WindowStyle = 7
+        $s.IconLocation = "$ico,0"; $s.Description = "cullewie's apps"; $s.WindowStyle = 7
         $s.Save()
         # "Run as administrator" (the shell link's SLDF_RUNAS_USER flag)
         $bytes = [IO.File]::ReadAllBytes($lnk); $bytes[0x15] = $bytes[0x15] -bor 0x20; [IO.File]::WriteAllBytes($lnk, $bytes)
