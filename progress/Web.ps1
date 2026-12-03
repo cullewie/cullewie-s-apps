@@ -110,7 +110,7 @@ function Start-Setup([string]$PageMode) {
     $m = $modeOf[$PageMode]; if (-not $m) { return }
     $script:Mode = $m[0]; $script:Apps = $m[1]
     $script:Expected = @(Get-ExpectedSteps $script:Mode $script:Apps $script:Gpu)
-    $script:StartedAt = Get-Date
+    $script:StartedAt = Get-Date; $script:Fresh = $true
     Start-Worker @('-Mode', $script:Mode, '-Apps', $script:Apps, '-Ui')
     $win.TaskbarItemInfo.ProgressState = 'Normal'
     Send-Run @(Get-StepRows -Expected $script:Expected -Lines @() -Running (ConvertTo-StepFileName $script:Expected[0].Key)) @() '' 'run' ''
@@ -152,7 +152,8 @@ function Update-Live {
     $state = Get-RunState -Root $script:LogRoot -StatusPath $statusPath
     $workerDone = (-not $script:Worker) -or $script:Worker.HasExited
     $run = $state.Run
-    if ($run -and $script:StartedAt -ne [datetime]::MinValue -and (Get-Item -LiteralPath $run).CreationTime -lt $script:StartedAt.AddSeconds(-5)) { $run = $null }
+    # a fresh start skips an older run's log; after a restart (-Resume) the run began before this window and is followed
+    if ($run -and $script:Fresh -and (Get-Item -LiteralPath $run).CreationTime -lt $script:StartedAt.AddSeconds(-5)) { $run = $null }
     if (-not $run) {
         if ($workerDone -and $script:Worker) {
             $script:Timer.Stop(); $win.TaskbarItemInfo.ProgressState = 'Error'
