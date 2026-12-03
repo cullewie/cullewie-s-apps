@@ -2,11 +2,11 @@
 param()
 
 # cullewie-s-apps: one command after a format.
-#  1. Downloads this repo's files from a pinned commit into C:\ProgramData\Cullewie\Apps (a folder only administrators
+#  1. Downloads this repo's files (folder src) from a pinned commit into C:\ProgramData\Cullewie\Apps (a folder only administrators
 #     and SYSTEM can write): manifest.json, checked against the pin, then every file it lists, each checked against
 #     the manifest's SHA-256 and size. Adds the Start menu entry "cullewie's apps" (it opens the apps window).
 #  2. Registers a logon task (cullewie-apps-check) that looks for a newer NVIDIA driver at every sign-in (Notify.ps1).
-#  3. Downloads the setup, this repo's copy of cullewie-s-progress (folder progress, All-in only), from the same commit
+#  3. Downloads the setup, this repo's copy of cullewie-s-progress (folder src/progress, All-in only), from the same commit
 #     into C:\ProgramData\Cullewie\Releases\<commit>: progress/manifest.json, checked against its own pin, then every
 #     file it lists. Then opens its window. At the end of the setup that window opens the apps window, which installs
 #     the apps, and shows the summary last.
@@ -15,10 +15,11 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $previousSecurityProtocol = [Net.ServicePointManager]::SecurityProtocol
 $Repository = 'cullewie/cullewie-s-apps'
-$PayloadCommit = '900104028b219ad6fd59d6a0ea5f2fcf3715b943'
+$PayloadCommit = 'bbf2703f71bb28c03523e20a5c8321fe877e2c59'
 $ManifestSha256 = '0fa85e30b4e2c6064316ba91ff48748c128d1c0b5c6b269d81f3b444d3023204'
 $SetupManifestSha256 = 'c2d5bf3ad2d194794df7fd03e4ab5a6658b284caaeb34b496b0b112790a91e5e'
-$RawRoot = 'https://raw.githubusercontent.com/' + $Repository + '/' + $PayloadCommit
+# the files live in the repo's src folder; the manifests' paths are relative to it (the installed layout)
+$RawRoot = 'https://raw.githubusercontent.com/' + $Repository + '/' + $PayloadCommit + '/src'
 $stage = $null
 
 try {
