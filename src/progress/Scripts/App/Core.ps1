@@ -46,7 +46,6 @@ function Get-RunState([string]$Root, [string]$StatusPath) {
 function Get-ExpectedSteps([string]$Mode, [string]$Apps, [string]$Gpu) {
     if ($Mode -eq 'vanilla') { return @([pscustomobject]@{ Key = 'Back to Windows defaults (vanilla)'; Label = 'Windows varsayılanlarına dönüş' }) }
     $list = [ordered]@{}
-    $list['Windows Update'] = 'Windows güncellemeleri'
     if ($Gpu) { $list['DDU (driver cleanup)'] = 'Hazırlık: sürücü temizliği' }
     $list['Defender Optimize'] = 'Hazırlık: Defender'
     $list['Restart (safe mode)'] = 'Güvenli modda yeniden başlatma'
@@ -69,7 +68,7 @@ function Get-ExpectedSteps([string]$Mode, [string]$Apps, [string]$Gpu) {
 # every step name the window knows, in Turkish (the log keeps the English ones)
 function Get-StepLabel([string]$Key) {
     if (-not $script:StepLabels) {
-        $script:StepLabels = @{ 'Restart (updates)' = 'Güncellemeler için yeniden başlatma'
+        $script:StepLabels = @{ 'Windows Update' = 'Windows güncellemeleri'; 'Restart (updates)' = 'Güncellemeler için yeniden başlatma'
                                 'Ready' = 'Hazır'; 'start' = 'Başladı'; 'resume' = 'Devam etti' }
         foreach ($e in @(Get-ExpectedSteps 'full' 'xbox' 'nvidia') + @(Get-ExpectedSteps 'full' 'off' 'amd') + @(Get-ExpectedSteps 'full' 'off' '') + @(Get-ExpectedSteps 'vanilla' 'off' '')) {
             $script:StepLabels[$e.Key] = $e.Label
@@ -148,7 +147,6 @@ function Get-Gpu {
 
 # what each step says on the card while it runs, and its icon ($script:Icons); r = which of the 3 restarts it is
 $script:StepInfo = @{
-    'Windows Update' = @('Bekleyen Windows güncellemeleri indiriliyor ve kuruluyor.', 'refresh', 0)
     'DDU (driver cleanup)' = @('Eski sürücü temizliği için hazırlık yapılıyor.', 'shield', 0)
     'Defender Optimize' = @('Defender ayarları güvenli mod için hazırlanıyor.', 'shield', 0)
     'Restart (safe mode)' = @('Bilgisayar güvenli modda yeniden başlatılıyor. Uygulama kendiliğinden açılacak.', 'power', 1)

@@ -3,13 +3,13 @@
     "files":  [
                   {
                       "path":  "Launcher.ps1",
-                      "size":  41473,
-                      "sha256":  "f941502edc46861363021255949ed7ba56814772810f859302f86e251dcc905b"
+                      "size":  37989,
+                      "sha256":  "fa2bcf07e6402846c79f302277e3c5000b43b595f87de4ada28f12d53f2d5d1a"
                   },
                   {
                       "path":  "Scripts/App/Core.ps1",
-                      "size":  17809,
-                      "sha256":  "73717918572e4623675b89891e8258a14deffd9cb7c2bad1a4a75a268a2e27dd"
+                      "size":  17696,
+                      "sha256":  "66a4309bc14ecd12ec5f459a49ba9920c53247d1d0fe8f33c53140be47ee0bb1"
                   },
                   {
                       "path":  "Scripts/App/Ekran.ps1",
@@ -48,8 +48,8 @@
                   },
                   {
                       "path":  "Scripts/App/web/index.html",
-                      "size":  187276,
-                      "sha256":  "91cbfbf36648193f2aef56b450d71211eaa7f2a290ee08a239a3f1b3e579aa1e"
+                      "size":  187114,
+                      "sha256":  "05698ad0524e9840e8aafea556084e5d5520ba7d2ccef072d1a0493a0e313057"
                   },
                   {
                       "path":  "Scripts/App/WebView2/Microsoft.Web.WebView2.Core.dll",
@@ -147,14 +147,9 @@
                       "sha256":  "f3d1b9f9650bdf607548e2ff758835d71d39bdcf5fb2035456e30dae5a5a51a6"
                   },
                   {
-                      "path":  "Scripts/Windows/Windows-Update.ps1",
-                      "size":  5099,
-                      "sha256":  "2f70d4ebd10d80d00c8b2172dba8310d753cceb899a22305d084ab4d73c7ef47"
-                  },
-                  {
                       "path":  "UI.ps1",
-                      "size":  155210,
-                      "sha256":  "be050874f9d646c7369d3536a62e348faeb36090672aaa14a65168cfb6506c91"
+                      "size":  154925,
+                      "sha256":  "8c43d07bd59254626a12160c452cab0c9e0a90dc6bb78181f64a5676d4c52a93"
                   },
                   {
                       "path":  "Web.ps1",

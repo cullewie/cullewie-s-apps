@@ -692,7 +692,6 @@ const DETAIL = {
 function stepsFor(m) {
   if (m === 'vanilla') return [{ t: 'Varsayılan ayarlar', s: 'Windows ayarları varsayılan durumuna döndürülüyor.', i: 'undo', log: 'Restoring Windows defaults' }];
   const a = [
-    { t: 'Windows güncellemeleri', s: 'Bekleyen Windows güncellemeleri indiriliyor ve kuruluyor.', i: 'refresh', log: 'Windows Update: 2 updates to install' },
     { t: 'Güvenli mod hazırlığı', s: 'Eski sürücü temizliği ve Defender ayarları için hazırlık yapılıyor.', i: 'shield', log: 'DDU downloaded, hash verified' },
     { t: 'Güvenli moda geçiş', s: 'Bilgisayar güvenli modda yeniden başlatılıyor. Uygulama kendiliğinden açılacak.', i: 'power', r: 1, log: 'Restart 1/3: safe mode' },
     { t: 'Sürücü ve Defender', s: 'Eski ekran kartı sürücüsü siliniyor, Defender ayarları değiştiriliyor.', i: 'trash', log: 'DDU: NVIDIA driver removed' },
