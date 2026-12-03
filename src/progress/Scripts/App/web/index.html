@@ -1600,7 +1600,8 @@ $('bgsel').value = q.get('bg') || 'ice';
 const setBg = v => document.body.classList.toggle('bgice', v === 'ice');
 setBg($('bgsel').value); $('bgsel').onchange = () => setBg($('bgsel').value);
 document.querySelectorAll('[data-app]').forEach(b => b.onclick = () => setApp(b.dataset.app));
-show(q.get('s') || 'welcome');
+// app mode: Web.ps1 may name the first screen (boot=setup after a restart); bridge.js shows it, not the welcome
+if (!q.get('boot')) show(q.get('s') || 'welcome');
 </script>
 <script src="bridge.js"></script>
 </body>

@@ -38,8 +38,8 @@
                   },
                   {
                       "path":  "Scripts/App/web/bridge.js",
-                      "size":  11175,
-                      "sha256":  "771989a4b30a3392eade1c47d3baf432ced6e94a894390c7713a4e23946b027d"
+                      "size":  11381,
+                      "sha256":  "27df5d3d309988354a4b7d9a418c3d0d59363cdc53e9dba97f74d8620c124fa8"
                   },
                   {
                       "path":  "Scripts/App/web/cullewie.ico",
@@ -48,8 +48,8 @@
                   },
                   {
                       "path":  "Scripts/App/web/index.html",
-                      "size":  187027,
-                      "sha256":  "c8088048b789ca6923c95a856eb1ce64ec9d26ab27e7602efee74067e442e21c"
+                      "size":  187160,
+                      "sha256":  "9817607e758b1be093c5dac0f0859e8ef3b6b0a804b7c59cbcf6bca64ef84251"
                   },
                   {
                       "path":  "Scripts/App/WebView2/Microsoft.Web.WebView2.Core.dll",
@@ -153,8 +153,8 @@
                   },
                   {
                       "path":  "Web.ps1",
-                      "size":  26672,
-                      "sha256":  "b0d84aa53dcfb0758ef74f6a60b88de399839e8cc72ab14d888d689a49b65fa8"
+                      "size":  27026,
+                      "sha256":  "7ae1c7fe501c469fc40f2c4ddcc8a4fdf04f19fd03c0185b2b0df6c008d9763a"
                   }
               ]
 }

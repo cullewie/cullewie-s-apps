@@ -392,7 +392,10 @@ $wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
         }
         catch { }
     })
-    $c.Navigate("https://app.cullewie/index.html?app=1&rim=gold")
+    # after a restart (and when started by another tool) the page opens on the setup screen, not on the welcome with
+    # its Başla button: init comes only after this PC has been read (a few seconds at sign-in)
+    $boot = if (-not $Demo -and ($Resume -or $SafeScript -or $Done -or $Auto -or $Vanilla -or $Continue)) { '&boot=setup' } else { '' }
+    $c.Navigate("https://app.cullewie/index.html?app=1&rim=gold$boot")
 })
 # closing the window on the summary is the same as Bitir (the cleanup keeps running after the window)
 $win.Add_Closing({ if (-not $Demo -and -not $TestLogs -and $script:DoneShown -and $script:Mode -ne 'vanilla') { Start-Cleanup } })

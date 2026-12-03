@@ -195,5 +195,8 @@ window.FAI = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#e05a4f
     note(m) { R.note = m.text; R.kind = m.kind || ''; setNote(m.text, m.kind); }
   };
   wv.addEventListener('message', (e) => { const m = e.data; if (m && H[m.type]) H[m.type](m); });
+  // the first screen comes with the page (boot=setup): the welcome never shows while Web.ps1 reads this PC for init
+  const boot = new URLSearchParams(location.search).get('boot');
+  if (boot) show(boot);
   post({ cmd: 'hello' });
 })();
