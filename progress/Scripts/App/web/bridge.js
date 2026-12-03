@@ -128,6 +128,8 @@ window.FAI = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#e05a4f
   const baseDone = renderDone;
   renderDone = () => {
     baseDone();
+    // the summary closes only with Bitir (it cleans the disk and restarts): no close button in the title bar
+    const x = document.querySelectorAll('.title .wc span')[1]; if (x) x.style.visibility = 'hidden';
     const head = document.querySelector('#s-done .dhead');
     if (!$('dnote')) {
       head.children[1].insertAdjacentHTML('beforeend', '<p id="dnote"></p>');

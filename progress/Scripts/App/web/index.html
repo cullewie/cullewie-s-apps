@@ -454,6 +454,8 @@ body.onwelcome .stepper { visibility: hidden; }
 .wnav .pd i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); transition: width .3s; }
 .wnav .pd i.on { width: 20px; background: var(--acc); }
 .wnav .btn1[disabled] { opacity: .35; cursor: default; }
+#wnext { width: 130px; height: 40px; cursor: pointer; }
+#wnext.off { opacity: .35; cursor: default; pointer-events: none; }
 .chk { width: 640px; margin-top: 22px; padding: 4px 0; text-align: left; }
 .chk .r { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 14px; padding: 12px 18px; }
 .chk .r + .r { border-top: 1px solid var(--line); }
@@ -569,7 +571,7 @@ body.app .title .wc span { cursor: pointer; padding: 4px 6px; }</style>
       <div class="sub">Kurulum bu kontroller bitince başlar. Bir sorun varsa burada görürsün.</div>
       <div class="card chk" id="chk"></div>
     </div>
-    <div class="wnav"><button class="btn2" id="wback">Geri</button><div class="pd"><i></i><i></i></div><button class="btn1" id="wnext">Devam</button></div>
+    <div class="wnav"><button class="btn2" id="wback">Geri</button><div class="pd"><i></i><i></i></div><div class="rimbox go" id="wnext"><div class="rimbg glow"></div><div class="inner">Devam</div><div class="rimbg edge"></div></div></div>
   </section>
 
   <section class="screen" id="s-pc">
@@ -1531,6 +1533,8 @@ if (q.get('rim')) document.title = q.get('rim') === 'gold' ? 'Önizleme: Altın'
 document.querySelectorAll('[data-logo]').forEach(b => b.onclick = () => { logoV = b.dataset.logo; document.querySelectorAll('[data-logo]').forEach(x => x.classList.toggle('on', x === b)); renderIcons(); });
 $('wgo').onclick = () => { wpage = 1; renderWelcome(); };
 $('wback').onclick = () => { wpage = 0; renderWelcome(); };
+// Devam is a rim pill (a div): disabled is kept as its off class, so the code that sets it stays the same
+Object.defineProperty($('wnext'), 'disabled', { get() { return this.classList.contains('off'); }, set(v) { this.classList.toggle('off', !!v); } });
 $('wnext').onclick = () => { if (!$('wnext').disabled) show('pc'); };
 document.querySelector('[data-logo="' + (q.get('logo') || 'shader') + '"]').click();
 $('sicsel').innerHTML = SICS.map((n, k) => k ? `<option value="${k}">${k} ${n}</option>` : '').join('');
