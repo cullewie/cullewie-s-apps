@@ -1,6 +1,6 @@
 # cullewie-s-apps
 
-Format sonrası tek komut: önce [cullewie-s-progress](https://github.com/cullewie/cullewie-s-progress)'in **All-in** kurulumunu kendiliğinden yapar, sonra uygulamaları kurar.
+Format sonrası tek komut: Windows'u oyun için hazırlar, ekran kartı sürücüsünü temiz kurar, sonra uygulamaları kurar. Kurulum, [cullewie-s-progress](https://github.com/cullewie/cullewie-s-progress)'in bu repodaki kopyasıdır (`progress` klasörü) ve yalnızca **All-in** çalışır.
 
 Başlat menüsünde **PowerShell**'e sağ tıkla, **Yönetici olarak çalıştır**'ı seç ve şu komutu yapıştır:
 
@@ -8,13 +8,19 @@ Başlat menüsünde **PowerShell**'e sağ tıkla, **Yönetici olarak çalıştı
 iwr 'https://github.com/cullewie/cullewie-s-apps/raw/refs/heads/main/IWR.ps1' -useb | iex
 ```
 
-All-in mod sormadan başlar ve kendi penceresinde sonuna kadar ilerler; her yeniden başlatmada oturum açman yeterli. All-in tamamen bitip bilgisayar son kez yeniden başladıktan sonra, oturum açınca **cullewie's apps** penceresi açılır ve eksik ya da güncellenecek uygulamaları kendiliğinden kurar. Bunu kendi oturum açma görevi yapar (**cullewie-apps**); işi bitince kendini siler.
+Pencere açılınca bilgisayarının özelliklerini, yapılacakları ve uygulamaların durumunu gösterir; 15 saniye sonra kendiliğinden başlar. Kurulum sonuna kadar kendi ilerler; her yeniden başlatmada oturum açman yeterli. Ekran ayarlarından sonra **cullewie's apps** penceresi açılır ve eksik uygulamaları kurar; o kapanınca özet en son gelir.
 
 Pencereyi sonradan Başlat menüsündeki **cullewie's apps** ile açabilirsin: kurulu sürümleri gösterir, **Güncellemeleri denetle** ile yenilerini arar, seçtiklerini **Kur** ile kurar.
 
 Bazı kurulumlar (örneğin Chrome) kapatılmış hizmetleri geri açabiliyor. Bu yüzden uygulamalardan önce her hizmetin başlangıç türü kaydedilir, sonra hepsi eski haline döndürülür.
 
 All-in bitince Microsoft Store kaldırılmış, winget kilitlenmiş, Windows Update kapalı olur. Uygulamalar winget kullanmaz, doğrudan üreticinin sunucusundan iner.
+
+## NVIDIA sürücüsü güncellemesi
+
+Uygulamalar penceresinde NVIDIA sürücüsü de bir satırdır (yalnızca NVIDIA ekran kartında görünür). Seçilince yeni sürücü indirilir, bilgisayar güvenli modda açılır ve eski sürücü DDU ile kaldırılır; oturum açınca yeni sürücü temiz kurulur, oyun profili ve ekran ayarların yeniden yazılır.
+
+Her oturum açılışında arka planda NVIDIA'nın sitesine bakılır (**cullewie-apps-check** görevi). Yeni sürücü varsa sağ altta küçük bir kutu açılır: **Aç** uygulamalar penceresini açar, **Sonra** kapatır.
 
 ## Kurulan uygulamalar
 
