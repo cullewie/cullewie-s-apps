@@ -87,18 +87,18 @@ body.rainbow .rimbg { background:
 .mode.card:hover { border-color: rgba(255,255,255,.16); }
 .foot { margin-top: auto; display: flex; align-items: center; gap: 16px; padding: 12px 14px 12px 18px; }
 .foot p { font-size: 12.5px; color: var(--mut); line-height: 1.45; flex: 1; }
-.go { height: 42px; width: 132px; border-radius: 21px; }
-/* buttons: quieter than the card rim - thin muted gold edge, no white hot spots, faint halo, gold label */
+.go { height: 36px; width: 132px; border-radius: 18px; }
+/* buttons: one look everywhere, a light see-through pill (as 'Güncellemeleri denetle' was); the moving rim stays on the edge only: no halo, no dark fill */
 body.gold .rimbox.go .rimbg { background: conic-gradient(from var(--a), #b8901c 0deg, #e6cc7a 40deg, #7a5d10 110deg, #c9a234 180deg, #5e470c 250deg, #d9bb5e 310deg, #b8901c 360deg); }
 .rimbox.go > .edge { padding: 1.2px; }
-.rimbox.go > .glow { opacity: .1; filter: blur(14px); }
-.rimbox.go > .inner { display: grid; place-items: center; background: linear-gradient(180deg, #1b1c1f, #121315); color: #efdca0; font-weight: 600; letter-spacing: .2px; transition: background .2s, color .2s; }
-.rimbox.go:hover > .inner { background: linear-gradient(180deg, #24221b, #16150f); color: #fff1c4; }
-.rimbox.go:hover > .glow { opacity: .2; }
+.rimbox.go > .glow { display: none; }
+.rimbox.go > .inner { display: grid; place-items: center; background: rgba(255,255,255,.06); color: var(--tx); font-size: 13px; transition: background .2s; }
+.rimbox.go:hover > .inner { background: rgba(255,255,255,.1); }
 .rimbox.go:active { transform: translateY(1px); }
-.go .inner { display: grid; place-items: center; background: #0d0d0e; font-weight: 600; font-size: 14px; }
-.go:hover .glow { opacity: .6; }
-.go .edge { padding: 2px; }
+/* a small one (Geri, Güncellemeleri denetle): as wide as its label */
+.rimbox.go.sm { width: auto; }
+.rimbox.go.sm > .inner { padding: 0 16px; }
+.rimbox.go:has(> .inner:disabled) { opacity: .45; pointer-events: none; }
 
 /* screen 2: setup */
 .active { height: 212px; }
@@ -445,6 +445,8 @@ body.onwelcome .stepper { visibility: hidden; }
 .wnav .pd i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); transition: width .3s; }
 .wnav .pd i.on { width: 20px; background: var(--acc); }
 .wnav .btn1[disabled] { opacity: .35; cursor: default; }
+#wnext { width: 130px; cursor: pointer; }
+#wnext.off { opacity: .35; cursor: default; pointer-events: none; }
 .chk { width: 640px; margin-top: 22px; padding: 4px 0; text-align: left; }
 .chk .r { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 14px; padding: 12px 18px; }
 .chk .r + .r { border-top: 1px solid var(--line); }
@@ -482,9 +484,9 @@ body.bgice .win { background: #09090a; }
 #apmark .dic .ck { display: none; } #apmark .dic.go .ck { display: block; }
 .aplist { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; overflow: auto; padding-right: 2px; }
 .aprow { position: relative; display: grid; grid-template-columns: 26px 40px 1fr 170px 150px; align-items: center; gap: 14px; padding: 9px 16px 9px 14px; cursor: pointer; transition: border-color .2s, background .2s; overflow: hidden; }
-.aprow:hover { border-color: rgba(255,255,255,.14); }
+.aprow:not(.na):hover { border-color: rgba(255,255,255,.14); }
 .aprow.sel { border-color: color-mix(in srgb, var(--acc) 38%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 7%, transparent), rgba(255,255,255,.015)); }
-.aprow.lock { cursor: default; }
+.aprow.lock, .aprow.na { cursor: default; }
 /* round tick */
 .tk2 { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.22); display: grid; place-items: center; transition: background .2s, border-color .2s; }
 .tk2 svg { width: 12px; height: 12px; opacity: 0; transition: opacity .15s; }
@@ -522,7 +524,7 @@ body.bgice .win { background: #09090a; }
 .apsum > b, .apsum > span { position: relative; top: -1px; }
 #apcheck { padding-bottom: 2px; }
 .apfoot .go { width: 150px; flex: none; cursor: pointer; }
-.apfoot .go .inner { display: grid; place-items: center; height: 40px; font-weight: 600; font-size: 14px; }
+.apfoot .go .inner { display: grid; place-items: center; }
 .apfoot .go.off { opacity: .45; pointer-events: none; }
 
 /* app mode (?app=1): the page is the real window; only .win shows, filling it */
@@ -560,7 +562,7 @@ body.app .title .wc span { cursor: pointer; padding: 4px 6px; }</style>
       <div class="sub">Kurulum bu kontroller bitince başlar. Bir sorun varsa burada görürsün.</div>
       <div class="card chk" id="chk"></div>
     </div>
-    <div class="wnav"><button class="btn2" id="wback">Geri</button><div class="pd"><i></i><i></i></div><button class="btn1" id="wnext">Devam</button></div>
+    <div class="wnav"><div class="rimbox go sm" id="wback"><div class="inner">Geri</div><div class="rimbg edge"></div></div><div class="pd"><i></i><i></i></div><div class="rimbox go" id="wnext"><div class="rimbg glow"></div><div class="inner">Devam</div><div class="rimbg edge"></div></div></div>
   </section>
 
   <section class="screen" id="s-pc">
@@ -593,7 +595,7 @@ body.app .title .wc span { cursor: pointer; padding: 4px 6px; }</style>
     <div class="ahd">
       <div id="apmark"></div>
       <div><h1 id="aptitle">Uygulamaların</h1><div class="sub" id="apsub">Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.</div></div>
-      <div class="ahr" id="apright"><button class="btn2" id="apcheck">Güncellemeleri denetle</button></div>
+      <div class="ahr" id="apright"><div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div></div>
     </div>
     <div class="aplist" id="aplist"></div>
     <div class="card apfoot">
@@ -1444,7 +1446,7 @@ function renderAppsScreen() {
   apSel = new Set(APPS.filter(needs).map(a => a.n));
   $('aptitle').textContent = 'Uygulamaların';
   $('apsub').textContent = 'Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.';
-  $('apright').innerHTML = '<button class="btn2" id="apcheck">Güncellemeleri denetle</button>';
+  $('apright').innerHTML = '<div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div>';
   $('apcheck').onclick = () => { $('apcheck').textContent = 'Denetleniyor…'; setTimeout(() => { const c = $('apcheck'); if (c) c.textContent = 'Güncellemeleri denetle'; }, 1200); };
   $('apbar').style.width = '0%';
   apMark(false); renderApps();
@@ -1498,6 +1500,7 @@ if (q.get('rim')) document.title = q.get('rim') === 'gold' ? 'Önizleme: Altın'
 document.querySelectorAll('[data-logo]').forEach(b => b.onclick = () => { logoV = b.dataset.logo; document.querySelectorAll('[data-logo]').forEach(x => x.classList.toggle('on', x === b)); renderIcons(); });
 $('wgo').onclick = () => { wpage = 1; renderWelcome(); };
 $('wback').onclick = () => { wpage = 0; renderWelcome(); };
+Object.defineProperty($('wnext'), 'disabled', { get() { return this.classList.contains('off'); }, set(v) { this.classList.toggle('off', !!v); } });
 $('wnext').onclick = () => { if (!$('wnext').disabled) show('pc'); };
 document.querySelector('[data-logo="' + (q.get('logo') || 'shader') + '"]').click();
 $('sicsel').innerHTML = SICS.map((n, k) => k ? `<option value="${k}">${k} ${n}</option>` : '').join('');

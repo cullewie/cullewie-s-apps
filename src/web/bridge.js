@@ -73,7 +73,7 @@
     apSel = new Set(APPS.filter(needs).map((a) => a.n));
     $('aptitle').textContent = 'Uygulamaların';
     $('apsub').textContent = 'Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.';
-    $('apright').innerHTML = '<button class="btn2" id="apcheck">Güncellemeleri denetle</button>';
+    $('apright').innerHTML = '<div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div>';
     $('apcheck').onclick = () => { $('apcheck').textContent = 'Denetleniyor…'; $('apcheck').disabled = true; post({ cmd: 'check' }); };
     $('apbar').style.width = '0%';
     apMark(false); renderApps();

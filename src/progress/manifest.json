@@ -48,8 +48,8 @@
                   },
                   {
                       "path":  "Scripts/App/web/index.html",
-                      "size":  187160,
-                      "sha256":  "9817607e758b1be093c5dac0f0859e8ef3b6b0a804b7c59cbcf6bca64ef84251"
+                      "size":  187146,
+                      "sha256":  "247ff1662628f16c9718bc169ac9a289543e25576e8d53cdff8c92ea472acb27"
                   },
                   {
                       "path":  "Scripts/App/WebView2/Microsoft.Web.WebView2.Core.dll",
@@ -148,8 +148,8 @@
                   },
                   {
                       "path":  "UI.ps1",
-                      "size":  152586,
-                      "sha256":  "771d2e6938cab42b02060cf7cc53d79540d160cfbfb0ae85c2dc644af51835e1"
+                      "size":  152478,
+                      "sha256":  "cfabd56f3f811720e64f2ed29640073a8ac88ddf4a958177151441976d9154a4"
                   },
                   {
                       "path":  "Web.ps1",

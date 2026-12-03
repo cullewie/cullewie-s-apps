@@ -659,7 +659,7 @@ $xaml = @'
               <DockPanel LastChildFill="True">
                 <Button x:Name="StartBtn" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="20,0,0,0" Style="{StaticResource RimGo}" Content="Başlat" MinWidth="130"/>
                 <TextBlock x:Name="ModeNote" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12.5" Foreground="#B4B9BE"
-                           Text="Önce bekleyen Windows güncellemeleri kurulur. Sonra bilgisayar 3 kez yeniden başlar; her açılışta bu pencere kaldığı yerden devam eder."/>
+                           Text="Bilgisayar 3 kez yeniden başlar; her açılışta bu pencere kaldığı yerden devam eder."/>
               </DockPanel>
             </Border>
           </Grid>
@@ -1668,7 +1668,7 @@ $ui.WelcomeGo.Add_Click({ Set-WelcomePage 1 })
 $ui.WelcomeBack.Add_Click({ if ($script:CheckTimer) { $script:CheckTimer.Stop() }; Set-WelcomePage 0 })
 $ui.WelcomeNext.Add_Click({ Show-ModeScreen })
 $ui.ModeVanilla.Add_Checked({ $ui.ModeNote.Text = 'Windows ayarları varsayılan durumuna döner. Ekran kartı sürücüsü kalır. Bitince bilgisayar bir kez yeniden başlar.' })
-foreach ($rb in 'ModeAllIn', 'ModeXbox', 'ModeStore') { $ui[$rb].Add_Checked({ $ui.ModeNote.Text = 'Önce bekleyen Windows güncellemeleri kurulur. Sonra bilgisayar 3 kez yeniden başlar; her açılışta bu pencere kaldığı yerden devam eder.' }) }
+foreach ($rb in 'ModeAllIn', 'ModeXbox', 'ModeStore') { $ui[$rb].Add_Checked({ $ui.ModeNote.Text = 'Bilgisayar 3 kez yeniden başlar; her açılışta bu pencere kaldığı yerden devam eder.' }) }
 $ui.StartBtn.Add_Click({
     if ($ui.ModeVanilla.IsChecked) { $script:Mode = 'vanilla'; $script:Apps = 'off' }
     else { $script:Mode = 'full'; $script:Apps = if ($ui.ModeXbox.IsChecked) { 'xbox' } elseif ($ui.ModeStore.IsChecked) { 'store' } else { 'off' } }
