@@ -6,7 +6,7 @@
   const wv = window.chrome && window.chrome.webview;
   if (!wv) return;
   const post = (m) => wv.postMessage(m);
-  const R = { demo: false, auto: false, resume: false, list: null, run: [], restart: false, note: '' };
+  const R = { demo: false, auto: false, resume: false, display: false, list: null, run: [], restart: false, note: '' };
   const NV = 'NVIDIA sürücüsü';
   const DESC = { [NV]: 'Ekran kartı sürücüsü' };
   // NVIDIA's own icon, as its driver package shows it (72 px, like the other rows)
@@ -18,6 +18,7 @@
   css.textContent = `
     .aprow .stt.bad { color: #f0a29a; } .aprow .stt.bad .dt { background: #e05a4f; box-shadow: 0 0 6px rgba(224,90,79,.6); }
     .aploading { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--mut); font-size: 13px; }
+    #apdisp { padding-bottom: 2px; }
     .aploading i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.1); border-top-color: var(--acc); animation: rot .8s linear infinite; }`;
   document.head.appendChild(css);
 
@@ -73,8 +74,13 @@
     apSel = new Set(APPS.filter(needs).map((a) => a.n));
     $('aptitle').textContent = 'Uygulamaların';
     $('apsub').textContent = 'Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.';
-    $('apright').innerHTML = '<div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div>';
+    // Ekran ayarları (NVIDIA only): the setup's display screen in its own window (Apps.ps1 starts Web.ps1 -Display)
+    $('apright').innerHTML = (R.display ? '<div class="rimbox go sm"><button class="inner" id="apdisp">Ekran ayarları</button><div class="rimbg edge"></div></div>' : '') + '<div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div>';
     $('apcheck').onclick = () => { $('apcheck').textContent = 'Denetleniyor…'; $('apcheck').disabled = true; post({ cmd: 'check' }); };
+    if (R.display) $('apdisp').onclick = () => {
+      const d = $('apdisp'); d.disabled = true; d.textContent = 'Açılıyor…'; post({ cmd: 'display' });
+      setTimeout(() => { d.disabled = apPhase === 'run'; d.textContent = 'Ekran ayarları'; }, 4000);
+    };
     $('apbar').style.width = '0%';
     apMark(false); renderApps();
   };
@@ -87,6 +93,7 @@
     R.run = list.map((a) => a.n); R.restart = false;
     $('apgo').classList.add('off'); $('apgotx').textContent = 'Kuruluyor…';
     const c = $('apcheck'); if (c) c.disabled = true;
+    const d = $('apdisp'); if (d) d.disabled = true;
     paint();
     post({ cmd: 'install', names: R.run });
   };
@@ -125,7 +132,7 @@
   // ---- messages from Apps.ps1 ----
   const H = {
     init(m) {
-      R.demo = !!m.demo; R.auto = !!m.auto; R.resume = !!m.resume;
+      R.demo = !!m.demo; R.auto = !!m.auto; R.resume = !!m.resume; R.display = !!m.display;
       if (m.list) R.list = m.list;
       if (screen === 'apps') renderAppsScreen(); else show('apps');
       if (R.resume && !R.demo) { apSel = new Set([NV]); renderApps(); setTimeout(apStart, 900); }

@@ -4,6 +4,8 @@
 #   (no switch)          the list: missing apps and newer versions are picked; Kur installs them
 #   -Auto                the logon task after cullewie-s-progress: the same, and the install starts by itself
 #   -Demo                the page plays the install through by itself; nothing is downloaded or installed
+# The Ekran ayarları button (NVIDIA only, not in -Auto/-Resume) opens the setup's display screen: Web.ps1 -Display from
+# the newest setup release (C:\ProgramData\Cullewie\Releases), the same screen as the setup's last step.
 #   -Resume              the sign-in after an NVIDIA update's safe mode (task cullewie-nvidia): installs the new driver
 #   -Installer <path>    tests: runs that script in place of Install.ps1
 #   -Nvidia <path>       tests: runs that script in place of Nvidia.ps1
@@ -63,6 +65,15 @@ function Read-Out([string]$Path) {
         try { $sr = New-Object IO.StreamReader $fs, ([Text.Encoding]::UTF8); $sr.ReadToEnd() } finally { $fs.Dispose() }
     }
     catch { '' }
+}
+# the setup's Web.ps1 that has -Display, from the newest release; $null with no NVIDIA card (the screen talks to the
+# NVIDIA driver) or no such release
+function Get-DisplayPage {
+    if (-not (Test-Path -LiteralPath "$env:SystemRoot\System32\nvapi64.dll")) { return $null }
+    if (-not @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { [string]$_.PNPDeviceID -like 'PCI\VEN_10DE&*' }).Count) { return $null }
+    Get-ChildItem -LiteralPath (Join-Path $env:ProgramData 'Cullewie\Releases') -Directory -ErrorAction SilentlyContinue |
+        Sort-Object CreationTime -Descending | ForEach-Object { Join-Path $_.FullName 'Web.ps1' } |
+        Where-Object { (Test-Path -LiteralPath $_) -and (Select-String -LiteralPath $_ -Pattern '\[switch\]\$Display' -Quiet) } | Select-Object -First 1
 }
 # the JSON line of -List / -Check
 function Get-ListFrom([string]$Text) {
@@ -187,7 +198,11 @@ $wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
         $msg = $null; try { $msg = $m.WebMessageAsJson | ConvertFrom-Json } catch { return }
         try {
             switch ($msg.cmd) {
-                'hello' { Send-Page @{ type = 'init'; demo = [bool]$Demo; auto = [bool]$Auto; resume = [bool]$Resume; list = [object[]](Get-List) } }
+                'hello' {
+                    $script:DisplayPage = if (-not $Demo -and -not $Auto -and -not $Resume) { try { Get-DisplayPage } catch { $null } } else { $null }
+                    Send-Page @{ type = 'init'; demo = [bool]$Demo; auto = [bool]$Auto; resume = [bool]$Resume; display = [bool]$script:DisplayPage; list = [object[]](Get-List) }
+                }
+                'display' { if ($script:DisplayPage) { Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$($script:DisplayPage)`"", '-Display') -WindowStyle Hidden } }
                 'check' { if (-not $script:Checker -or $script:Checker.Process.HasExited) { $script:Checker = Start-Installer '-Check'; $script:CheckTimer.Start() } }
                 'install' { if (-not $Demo) { Start-Install @($msg.names) } }
                 'close' { $win.Close() }

@@ -10,13 +10,15 @@
 #   -SafeScript <path>   safe mode: runs the safe-mode script FIRST, then shows its progress (a window that fails to
 #                        open can never keep the PC in safe mode)
 #   -Done                one-time logon task after the last restart: the display step, then the summary
+#   -Display             only the display step, from cullewie's apps (its Ekran ayarları button): the settings go to
+#                        the driver, then the window closes
 #   -Auto                starts All-in without the mode screen (CULLEWIE_AUTO=all-in)
 #   -Vanilla             starts Vanilla Mode without the mode screen (CULLEWIE_MODE=vanilla)
 #   -Continue            logon task after a Windows Update restart: starts the full setup again in the saved mode
 #   -Demo                the page plays the setup through by itself; nothing is started or written
 #   -TestLogs <folder>   tests: follows the run log in that folder; a sleeping process stands in for the Launcher
 param([switch]$Resume, [string]$SafeScript = '', [switch]$Done, [switch]$Auto, [switch]$Vanilla, [switch]$Continue, [switch]$Demo,
-      [string]$Folder = '', [string]$TestLogs = '')
+      [switch]$Display, [string]$Folder = '', [string]$TestLogs = '')
 
 $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $script:Worker = $null
@@ -210,10 +212,22 @@ function Invoke-Display($d) {
         try { if ([NvPanel]::SetVibrance([int]$w.V) -ne 0) { $problems += 'Dijital canlılık ayarlanamadı.' } else { Save-EkVibranceTask ([int]$w.V) } } catch { $problems += 'Dijital canlılık ayarlanamadı.' }
     }
     $script:EkReadBack = Read-EkState
-    $script:DisplayNote = if ($problems.Count) { ($problems -join ' ') + ' Ekran sayfasından yeniden deneyebilirsin.' } else { '' }
+    $script:DisplayNote = if ($problems.Count) { ($problems -join ' ') + " cullewie's apps'teki Ekran ayarları ile yeniden deneyebilirsin." } else { '' }
     # the new settings stay as applied: no keep-or-undo question (the user does not want one)
     $script:EkSaved = $script:EkReadBack
+    # -Display: nothing comes after it; a problem is said in a box, then the window closes
+    if ($Display) {
+        if ($script:DisplayNote) { [void][Windows.MessageBox]::Show($win, $script:DisplayNote, "cullewie's apps") }
+        $win.Close(); return
+    }
     Start-AppsThen { Send-Summary }
+}
+# the display screen's start values: this PC's monitor and what the driver uses now
+function Set-DisplayInit($Init) {
+    $s = $script:EkSaved
+    $Init.screen = 'display'
+    $Init.mon = (@($script:EkMonitorInfo.Name, $script:EkMonitorInfo.Mode) | Where-Object { $_ }) -join ' · '
+    $Init.disp = @{ mode = [int]$s.Mode; who = [string]$s.Who; b = [double]$s.B; c = [double]$s.C; g = [math]::Round([double]$s.G, 2); v = [double]$s.V }
 }
 function Send-Summary {
     $script:DoneShown = $true
@@ -311,18 +325,21 @@ $script:Timer.Add_Tick({ try { Update-Live } catch { } })
 
 function Send-Init {
     $init = @{ type = 'init'; demo = [bool]$Demo; specs = [object[]](Get-Specs) }
+    if ($Display) {
+        # cullewie's apps shows the button only with an NVIDIA card; with no driver to talk to the window just closes
+        if ($script:Gpu -ne 'nvidia' -or -not (Initialize-Display)) { $win.Close(); return }
+        Set-DisplayInit $init
+        $init.alone = $true
+        Send-Page $init
+        return
+    }
     if ($Done) {
         if (-not $TestLogs) {
         Unregister-ScheduledTask -TaskName $doneTask -Confirm:$false -ErrorAction SilentlyContinue
         try { . (Join-Path $PSScriptRoot 'Scripts\TestLog.ps1'); Save-BootEvents; Write-TestStep 'Ready' 'INFO' } catch { }
         }
         $script:Mode = 'full'; $script:Apps = Get-SavedApps; $init.mode = Get-PageMode
-        if ($script:Gpu -eq 'nvidia' -and (Initialize-Display)) {
-            $s = $script:EkSaved
-            $init.screen = 'display'
-            $init.mon = (@($script:EkMonitorInfo.Name, $script:EkMonitorInfo.Mode) | Where-Object { $_ }) -join ' · '
-            $init.disp = @{ mode = [int]$s.Mode; who = [string]$s.Who; b = [double]$s.B; c = [double]$s.C; g = [math]::Round([double]$s.G, 2); v = [double]$s.V }
-        }
+        if ($script:Gpu -eq 'nvidia' -and (Initialize-Display)) { Set-DisplayInit $init }
         else {
             # no display step: the apps window first, the summary after it
             $init.screen = 'done'; $init.groups = [object[]](Get-Groups)
@@ -394,7 +411,7 @@ $wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
     })
     # after a restart (and when started by another tool) the page opens on the setup screen, not on the welcome with
     # its Başla button: init comes only after this PC has been read (a few seconds at sign-in)
-    $boot = if (-not $Demo -and ($Resume -or $SafeScript -or $Done -or $Auto -or $Vanilla -or $Continue)) { '&boot=setup' } else { '' }
+    $boot = if (-not $Demo -and ($Resume -or $SafeScript -or $Done -or $Display -or $Auto -or $Vanilla -or $Continue)) { '&boot=setup' } else { '' }
     $c.Navigate("https://app.cullewie/index.html?app=1&rim=gold$boot")
 })
 # closing the window on the summary is the same as Bitir (the cleanup keeps running after the window)
@@ -412,6 +429,8 @@ catch {
     if (-not $started -and -not $SafeScript -and -not $TestLogs -and (Test-Path -LiteralPath $fallback)) {
         $a = @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$fallback`"")
         foreach ($k in 'Resume', 'Done', 'Auto', 'Vanilla', 'Continue', 'Demo') { if ($PSBoundParameters[$k]) { $a += "-$k" } }
+        # -Display: the WPF window's own Ekran page
+        if ($Display) { $a += '-Page', 'Ekran' }
         Start-Process -FilePath $ps -ArgumentList $a -WindowStyle Hidden
         return
     }

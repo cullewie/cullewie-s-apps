@@ -162,6 +162,8 @@ window.FAI = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#e05a4f
       if (m.disp) Object.assign(disp, { mode: SCALE[m.disp.mode] ? SCALE[m.disp.mode][0] : disp.mode, who: m.disp.who, b: m.disp.b, c: m.disp.c, g: m.disp.g, v: m.disp.v });
       if (m.groups) R.groups = m.groups;
       if (m.screen === 'display') R.display = true;
+      // -Display from cullewie's apps: the display step alone, with no setup around it
+      if (m.alone) { window.ALONE = true; document.body.classList.add('alone'); }
       if (m.screen) show(m.screen === 'display' ? 'setup' : m.screen);
       else if (screen === 'pc') renderPc();
     },

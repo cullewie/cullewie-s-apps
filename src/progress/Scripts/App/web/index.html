@@ -203,6 +203,7 @@ body.v1 #s-setup.on { justify-content: center; padding-bottom: 40px; }
 .morelink svg { width: 12px; height: 12px; vertical-align: -1px; margin-left: 4px; transition: transform .25s; }
 /* the number of steps is not shown: no 'Adım i / n' counter and no per-step pips; the percentage stays */
 .ahead .cnt, #pips { display: none; }
+body.alone .ahead, body.alone #pct { display: none; }
 /* no log on the setup screen: the log stays in the file, opened from the summary ("Kayıtları aç") */
 body.v1.drawer .morelink svg { transform: rotate(180deg); }
 body.v1.drawer #s-setup.on { justify-content: flex-start; }
@@ -790,7 +791,7 @@ function askHtml(n) {
   return `
     <div class="ahead">${logos(mode)}<span class="mn">${MODES[mode].name}</span><span class="cnt">Adım ${idx + 1} / ${n}</span></div>
     <div class="amain" style="margin-top:12px">${rim('ring', ic('monitor')).replace('class="rimbox ring"', 'class="rimbox ring" id="ring"')}
-      <div class="atext"><h2>Ekran ayarları</h2><p>${window.MON || 'DELL AW2523HF · 1920 × 1080 · 360 Hz'}. Ölçeklemeyi ve renkleri seç; seçmeden kurulum devam etmez.</p></div><div class="pct" id="pct">%0</div></div>
+      <div class="atext"><h2>Ekran ayarları</h2><p>${window.MON || 'DELL AW2523HF · 1920 × 1080 · 360 Hz'}. Ölçeklemeyi ve renkleri seç; ${window.ALONE ? 'Devam ile ekran kartı sürücüsüne yazılır.' : 'seçmeden kurulum devam etmez.'}</p></div><div class="pct" id="pct">%0</div></div>
     <div class="askgrid">
       <div><div class="lbl">Ölçekleme</div>
         <div class="tiles">${SCALE.map(([nm, k], j) => `<div class="tile" data-mode="${nm}"><i class="ck2">${TICKSVG}</i><div class="mon"><div class="scr"><div class="pic ${k}"><canvas class="shcopy img" data-k="${j + 3}"></canvas><svg viewBox="0 0 96 96" preserveAspectRatio="none"><defs><mask id="scm${j}"><path d="${FV.a} ${FV.b}" fill="#fff"/><path d="${FV.cut}" fill="#000"/></mask></defs><rect width="96" height="96" fill="#0b0d10" opacity=".85" mask="url(#scm${j})"/></svg></div></div><div class="stand"></div></div><span>${nm}</span></div>`).join('')}</div>

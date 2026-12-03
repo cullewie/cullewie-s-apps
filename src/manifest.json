@@ -8,8 +8,8 @@
                   },
                   {
                       "path":  "Apps.ps1",
-                      "size":  13355,
-                      "sha256":  "35cafa573137115740eb56e5b6abb063e4e79d8411fb92f9c5dbe81401feccc3"
+                      "size":  14894,
+                      "sha256":  "bce260b28ba0b6557d1da5c1587aee8dd97d3bd1a4feea4e4dec5628eca681bf"
                   },
                   {
                       "path":  "Nvidia.ps1",
@@ -33,8 +33,8 @@
                   },
                   {
                       "path":  "web/bridge.js",
-                      "size":  12513,
-                      "sha256":  "59ad02353ec5b985b9cc27881be9fc8dd66f9355bde497f892f6152dfe928aab"
+                      "size":  13172,
+                      "sha256":  "f14d221854affa5578bb54306de28a74c49b2b215a1b9aa274ba223373aac572"
                   },
                   {
                       "path":  "web/notify.html",
