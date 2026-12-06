@@ -18,6 +18,14 @@ Kurulum bitince Microsoft Store kaldırılmış ve Windows Update kapatılmış 
 
 **cullewie's apps** penceresini sonradan Başlat menüsünden açabilirsin. Kurulu sürümleri gösterir, **Güncellemeleri denetle** ile yenilerini arar, seçtiklerini **Kur** ile kurar.
 
+Windows kurulumu bu bilgisayarda zaten yapıldıysa yalnız uygulama penceresini kurabilirsin. Yönetici PowerShell'de şu komutu çalıştır:
+
+```powershell
+$AppsOnly = 1; iwr 'https://github.com/cullewie/cullewie-s-apps/raw/refs/heads/main/IWR.ps1' -useb | iex
+```
+
+Bu komut Windows kurulumunu başlatmaz. Uygulama penceresini ve Başlat menüsü kaydını kurar, pencereyi açar.
+
 ## NVIDIA sürücüsü güncellemesi
 
 NVIDIA ekran kartın varsa listede ekran kartı sürücüsü de görünür. Seçince bilgisayar güvenli modda yeniden başlar ve eski sürücü tamamen silinir. Giriş yapınca yeni sürücü temiz kurulur, oyun profili ve ekran ayarların yeniden uygulanır.

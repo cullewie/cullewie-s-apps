@@ -10,6 +10,7 @@ param()
 #     into C:\ProgramData\Cullewie\Releases\<commit>: progress/manifest.json, checked against its own pin, then every
 #     file it lists. Then opens its window. At the end of the setup that window opens the apps window, which installs
 #     the apps, and shows the summary last.
+#  With $AppsOnly = 1 typed before the command: steps 1 to 3 run, but the setup does not start; the apps window opens.
 & {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -159,8 +160,16 @@ try {
     $web = Join-Path $release 'Web.ps1'
     if (-not (Test-Path -LiteralPath $web -PathType Leaf)) { throw 'Verified setup does not contain Web.ps1.' }
     Write-Host "Verified setup: $($PayloadCommit.Substring(0, 12))" -ForegroundColor Green
-    Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$web`"") -WindowStyle Hidden
-    Write-Host 'The setup window is open. This PowerShell window closes now.' -ForegroundColor Green
+    # $AppsOnly = 1 before the command: only the apps window opens; the setup is downloaded (the apps window's
+    # Ekran ayarları button runs its display screen) but does not start
+    if ($AppsOnly) {
+        Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$apps`"") -WindowStyle Hidden
+        Write-Host 'The apps window is open. The setup did not start. This PowerShell window closes now.' -ForegroundColor Green
+    }
+    else {
+        Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$web`"") -WindowStyle Hidden
+        Write-Host 'The setup window is open. This PowerShell window closes now.' -ForegroundColor Green
+    }
     # the window is all the user needs from here: this console closes itself (only when the window started)
     Start-Sleep -Seconds 2
     [Environment]::Exit(0)
