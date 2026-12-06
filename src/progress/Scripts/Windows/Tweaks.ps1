@@ -471,6 +471,8 @@ New-Item -ItemType Directory -Path $work -Force | Out-Null
 # Never kills a busy Windows Modules Installer, waits until the command has finished,
 # and checks that the real TrustedInstaller path is back (Windows Update and DISM depend on it).
 function Run-Trusted([string]$Command) {
+    # TrustedInstaller was busy for the whole wait once in this run: the next calls would wait 10 minutes each again; skip them at once
+    if ($global:CullewieTrustedBusy) { Write-Host 'TrustedInstaller is still busy with Windows servicing; this step was skipped.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true; return }
     $default = "$env:SystemRoot\servicing\TrustedInstaller.exe"
     $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\TrustedInstaller'
     $done = Join-Path $env:ProgramData ('Cullewie\Work\trusted-' + [guid]::NewGuid().ToString('N') + '.done')
@@ -480,7 +482,7 @@ function Run-Trusted([string]$Command) {
         # idle: stop it politely; busy with servicing (TiWorker) or still starting: wait
         if (-not (Get-Process TiWorker -ErrorAction SilentlyContinue)) { Stop-Service TrustedInstaller -ErrorAction SilentlyContinue }
         elseif (-not $said) { Write-Host "Waiting for TrustedInstaller: Windows is busy installing components (up to 10 minutes)..." -ForegroundColor DarkGray; $said = $true }
-        if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller is busy with Windows servicing; this step was skipped.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true; return }
+        if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller is busy with Windows servicing; this step was skipped.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true; $global:CullewieTrustedBusy = $true; return }
         Start-Sleep -Seconds 2
     }
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("$Command`nSet-Content -LiteralPath '$done' -Value ok"))
