@@ -467,22 +467,52 @@ $ProgressPreference = 'SilentlyContinue'
 $work = Join-Path $env:ProgramData 'Cullewie\Work'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
+# TrustedInstaller is held until the next restart: a component change waits for it (the optional features and
+# capabilities removed above, Remote Desktop Connection, or an update), so Windows keeps the service running and it
+# accepts no stop. Waiting cannot help then (it stalled setup 10 minutes per step on PCs that were not freshly installed).
+function Test-TrustedHeld {
+    if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { return $true }
+    $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue
+    [bool]($svc -and $svc.State -eq 'Running' -and $svc.StartMode -eq 'Auto' -and -not $svc.AcceptStop)
+}
+# Queues $Command for Trusted-Later.ps1, which runs it as TrustedInstaller at the next startup (task
+# 'cullewie-trusted-later', SYSTEM) and then removes itself. Not a failure: the setup ends with a restart.
+function Add-TrustedLater([string]$Command) {
+    $later = Join-Path $env:ProgramData 'Cullewie\Work\trusted-later'
+    try {
+        New-Item -ItemType Directory -Path $later -Force -ErrorAction Stop | Out-Null
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Trusted-Later.ps1') -Destination (Join-Path $later 'Trusted-Later.ps1') -Force -ErrorAction Stop
+        $global:CullewieTrustedLaterN++
+        $name = '{0:yyyyMMddHHmmss}-{1:d3}.cmd.ps1' -f (Get-Date), $global:CullewieTrustedLaterN
+        Set-Content -LiteralPath (Join-Path $later $name) -Value $Command -Encoding UTF8 -ErrorAction Stop
+        $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $later 'Trusted-Later.ps1')`""
+        $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+        Register-ScheduledTask -TaskName 'cullewie-trusted-later' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Force -ErrorAction Stop | Out-Null
+        Write-Host 'TrustedInstaller is not free now (Windows is changing components); this part runs after the restart.' -ForegroundColor DarkGray
+    }
+    catch {
+        Write-Host "TrustedInstaller is not free now, and this part could not be queued for after the restart: $($_.Exception.Message)" -ForegroundColor Yellow
+        $global:CullewieTrustedFailed = $true
+    }
+}
 # Runs $Command once as TrustedInstaller (the service is pointed at powershell for one start).
 # Never kills a busy Windows Modules Installer, waits until the command has finished,
 # and checks that the real TrustedInstaller path is back (Windows Update and DISM depend on it).
+# Held until a restart, or busy for 3 minutes: the command runs after the restart instead (Add-TrustedLater).
 function Run-Trusted([string]$Command) {
-    # TrustedInstaller was busy for the whole wait once in this run: the next calls would wait 10 minutes each again; skip them at once
-    if ($global:CullewieTrustedBusy) { Write-Host 'TrustedInstaller is still busy with Windows servicing; this step was skipped.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true; return }
+    # busy for the whole wait once in this run: the next calls would wait again; queue them at once
+    if ($global:CullewieTrustedBusy -or (Test-TrustedHeld)) { Add-TrustedLater $Command; return }
     $default = "$env:SystemRoot\servicing\TrustedInstaller.exe"
     $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\TrustedInstaller'
     $done = Join-Path $env:ProgramData ('Cullewie\Work\trusted-' + [guid]::NewGuid().ToString('N') + '.done')
-    $deadline = (Get-Date).AddMinutes(10)
+    $deadline = (Get-Date).AddMinutes(3)
     $said = $false
     while ((Get-Service TrustedInstaller).Status -ne 'Stopped') {
+        if (Test-TrustedHeld) { Add-TrustedLater $Command; return }
         # idle: stop it politely; busy with servicing (TiWorker) or still starting: wait
         if (-not (Get-Process TiWorker -ErrorAction SilentlyContinue)) { Stop-Service TrustedInstaller -ErrorAction SilentlyContinue }
-        elseif (-not $said) { Write-Host "Waiting for TrustedInstaller: Windows is busy installing components (up to 10 minutes)..." -ForegroundColor DarkGray; $said = $true }
-        if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller is busy with Windows servicing; this step was skipped.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true; $global:CullewieTrustedBusy = $true; return }
+        elseif (-not $said) { Write-Host "Waiting for TrustedInstaller: Windows is busy installing components (up to 3 minutes)..." -ForegroundColor DarkGray; $said = $true }
+        if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller stayed busy with Windows servicing.' -ForegroundColor Yellow; $global:CullewieTrustedBusy = $true; Add-TrustedLater $Command; return }
         Start-Sleep -Seconds 2
     }
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("$Command`nSet-Content -LiteralPath '$done' -Value ok"))

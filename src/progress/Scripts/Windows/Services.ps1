@@ -68,18 +68,50 @@ $ServicesOff = @'
         $Host.PrivateData.ProgressForegroundColor = "White"
         Clear-Host
 
+        # TrustedInstaller is held until the next restart: a component change waits for it (Tweaks removes optional
+        # features and capabilities, or an update), so Windows keeps the service running and it accepts no stop.
+        # Waiting cannot help then (it stalled setup 10 minutes on PCs that were not freshly installed).
+        function Test-TrustedHeld {
+            if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { return $true }
+            $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue
+            [bool]($svc -and $svc.State -eq 'Running' -and $svc.StartMode -eq 'Auto' -and -not $svc.AcceptStop)
+        }
+        # Queues $Command for Trusted-Later.ps1 (copied from the release, path filled in by Services.ps1), which runs it as
+        # TrustedInstaller at the next startup (task 'cullewie-trusted-later', SYSTEM) and then removes itself.
+        function Add-TrustedLater([string]$Command) {
+            $later = Join-Path $env:ProgramData 'Cullewie\Work\trusted-later'
+            try {
+                New-Item -ItemType Directory -Path $later -Force -ErrorAction Stop | Out-Null
+                Copy-Item -LiteralPath '__CULLEWIE_TRUSTED_LATER__' -Destination (Join-Path $later 'Trusted-Later.ps1') -Force -ErrorAction Stop
+                $global:CullewieTrustedLaterN++
+                $name = '{0:yyyyMMddHHmmss}-{1:d3}.cmd.ps1' -f (Get-Date), $global:CullewieTrustedLaterN
+                Set-Content -LiteralPath (Join-Path $later $name) -Value $Command -Encoding UTF8 -ErrorAction Stop
+                $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $later 'Trusted-Later.ps1')`""
+                $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+                Register-ScheduledTask -TaskName 'cullewie-trusted-later' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Force -ErrorAction Stop | Out-Null
+                $global:CullewieTrustedLater = $true
+                Write-Host 'TrustedInstaller is not free now (Windows is changing components); this part runs after the restart.' -ForegroundColor DarkGray
+            }
+            catch {
+                Write-Host "TrustedInstaller is not free now, and this part could not be queued for after the restart: $($_.Exception.Message)" -ForegroundColor Yellow
+                $global:CullewieTrustedFailed = $true
+            }
+        }
         # Runs $Command once as TrustedInstaller (the service is pointed at powershell for one start).
         # Never kills a busy Windows Modules Installer, waits until the command has finished,
         # and checks that the real TrustedInstaller path is back (Windows Update and DISM depend on it).
+        # Held until a restart, or busy for 3 minutes: the command runs after the restart instead (Add-TrustedLater).
         function Run-Trusted([string]$Command) {
+            if (Test-TrustedHeld) { Add-TrustedLater $Command; return }
             $default = "$env:SystemRoot\servicing\TrustedInstaller.exe"
             $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\TrustedInstaller'
             $done = Join-Path $env:ProgramData ('Cullewie\Work\trusted-' + [guid]::NewGuid().ToString('N') + '.done')
-            $deadline = (Get-Date).AddMinutes(10)
+            $deadline = (Get-Date).AddMinutes(3)
             while ((Get-Service TrustedInstaller).Status -ne 'Stopped') {
+                if (Test-TrustedHeld) { Add-TrustedLater $Command; return }
                 # idle: stop it politely; busy with servicing (TiWorker) or still starting: wait
                 if (-not (Get-Process TiWorker -ErrorAction SilentlyContinue)) { Stop-Service TrustedInstaller -ErrorAction SilentlyContinue }
-                if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller is busy with Windows servicing; this step was skipped.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true; return }
+                if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller stayed busy with Windows servicing.' -ForegroundColor Yellow; Add-TrustedLater $Command; return }
                 Start-Sleep -Seconds 2
             }
             $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("$Command`nSet-Content -LiteralPath '$done' -Value ok"))
@@ -904,7 +936,12 @@ foreach ($m in [regex]::Matches((Get-Content "$env:ProgramData\Cullewie\Work\ser
     $now = (Get-ItemProperty "HKLM:\SYSTEM\ControlSet001\Services\$($m.Groups[1].Value)" -ErrorAction SilentlyContinue).Start
     if ($now -ne [int]$m.Groups[2].Value) { $notApplied += $m.Groups[1].Value }
 }
-if ($notApplied) {
+if ($notApplied -and $global:CullewieTrustedLater) {
+    # only TrustedInstaller can write these; its import is queued and runs after the restart
+    Write-Host "Services: set after the restart (TrustedInstaller was held): $($notApplied -join ', ')" -ForegroundColor DarkGray
+    Set-Content -Path "$env:ProgramData\Cullewie\Work\services-not-applied.txt" -Value $notApplied
+}
+elseif ($notApplied) {
     Write-Host "Services: not applied: $($notApplied -join ', ')" -ForegroundColor Red; $global:CullewieTrustedFailed = $true
     # kept for later: in safe mode the message is on screen only seconds before the restart
     Set-Content -Path "$env:ProgramData\Cullewie\Work\services-not-applied.txt" -Value $notApplied
@@ -923,6 +960,8 @@ if ($global:CullewieTrustedFailed -or $global:CullewieTrustedBroken) { exit 1 }
 '@
 # -Apps store / xbox: their services at Windows defaults (no change for off)
 $ServicesOff = Set-ServiceStartInText $ServicesOff (Get-AppsServiceStart $Apps)
+# the script a held TrustedInstaller step queues its command for (Add-TrustedLater above); it stays in this release
+$ServicesOff = $ServicesOff.Replace('__CULLEWIE_TRUSTED_LATER__', (Join-Path $PSScriptRoot 'Trusted-Later.ps1').Replace("'", "''"))
 
 # dependency check: a service left on must not depend on one this list turns off (e.g. SENS needs EventSystem).
 # Stops before safe mode is turned on, so nothing has changed yet.
