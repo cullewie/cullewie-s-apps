@@ -65,10 +65,23 @@ try {
         if ((Get-Item -LiteralPath $dest).Length -ne [int64]$entry.size) { throw "File size mismatch: $rel" }
         if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne ([string]$entry.sha256).ToUpperInvariant()) { throw "SHA-256 mismatch: $rel" }
     }
+    # an open apps window holds its WebView2 DLLs (folder WebView2), so the old files could not go and the move below
+    # stopped ("Cannot create a file when that file already exists"): every PowerShell running a file of this folder
+    # closes first; while apps are being installed, nothing is touched and the command stops
+    $users = @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe' OR Name = 'pwsh.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.IndexOf($dir, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+    if ($users | Where-Object { $_.CommandLine -match 'Install\.ps1|Nvidia\.ps1' }) { throw "Apps are being installed in the apps window. Wait until it ends, then run the command again." }
+    foreach ($u in $users) { Stop-Process -Id $u.ProcessId -Force -ErrorAction SilentlyContinue }
+    foreach ($u in $users) { Wait-Process -Id $u.ProcessId -Timeout 15 -ErrorAction SilentlyContinue }
     # in place: the old program files go (the TeamSpeak marker and the install logs stay)
-    foreach ($old in 'Install.ps1', 'Install.sha256', 'Apps.ps1', 'Nvidia.ps1', 'Vibrance.ps1', 'Notify.ps1', 'Send-Logs.ps1', 'manifest.json', 'web', 'WebView2') {
-        Remove-Item -LiteralPath (Join-Path $dir $old) -Recurse -Force -ErrorAction SilentlyContinue
+    $oldFiles = 'Install.ps1', 'Install.sha256', 'Apps.ps1', 'Nvidia.ps1', 'Vibrance.ps1', 'Notify.ps1', 'Send-Logs.ps1', 'manifest.json', 'web', 'WebView2'
+    foreach ($try in 1..5) {
+        foreach ($old in $oldFiles) { Remove-Item -LiteralPath (Join-Path $dir $old) -Recurse -Force -ErrorAction SilentlyContinue }
+        $left = @($oldFiles | Where-Object { Test-Path -LiteralPath (Join-Path $dir $_) })
+        if (-not $left) { break }
+        Start-Sleep -Seconds 2
     }
+    if ($left) { throw "A program still uses $($left -join ', ') in $dir. Close cullewie's apps (or restart the PC), then run the command again." }
     Get-ChildItem -LiteralPath $stage | Move-Item -Destination $dir -Force
     Remove-Item -LiteralPath $stage -Recurse -Force; $stage = $null
     Set-Content -LiteralPath (Join-Path $dir 'manifest.sha256') -Value $ManifestSha256.ToUpperInvariant() -Encoding ASCII
