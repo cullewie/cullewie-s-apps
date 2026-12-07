@@ -16,8 +16,8 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $previousSecurityProtocol = [Net.ServicePointManager]::SecurityProtocol
 $Repository = 'cullewie/cullewie-s-apps'
-$PayloadCommit = 'b5a4e30fe15d7e0744c6cec22fdaa16e1e5fa0ca'
-$ManifestSha256 = 'df9ff0c844f30a49bebf23bfde340aad6b843a773eaad37b8cd49826e4dc94c4'
+$PayloadCommit = '2ae2414cc79e0501855c418ab7f94d20082c836c'
+$ManifestSha256 = '805e07a6f17c4c398fc557f56764c3806fee92fcfc7e04f4da4df2cdf4622a19'
 $SetupManifestSha256 = '79741d43a11efca7e5fbd9c05b1aea0bba11108a252a540f3ae2c018db556800'
 # the files live in the repo's src folder; the manifests' paths are relative to it (the installed layout)
 $RawRoot = 'https://raw.githubusercontent.com/' + $Repository + '/' + $PayloadCommit + '/src'
