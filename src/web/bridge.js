@@ -19,8 +19,80 @@
     .aprow .stt.bad { color: #f0a29a; } .aprow .stt.bad .dt { background: #e05a4f; box-shadow: 0 0 6px rgba(224,90,79,.6); }
     .aploading { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--mut); font-size: 13px; }
     #apdisp { padding-bottom: 2px; }
-    .aploading i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.1); border-top-color: var(--acc); animation: rot .8s linear infinite; }`;
+    .aploading i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.1); border-top-color: var(--acc); animation: rot .8s linear infinite; }
+    #s-apps { position: relative; }
+    #pcview { position: absolute; inset: 0; padding: 0 26px 22px; display: none; flex-direction: column; gap: 14px; z-index: 5; }
+    body.pcopen #pcview { display: flex; }
+    body.pcopen #s-apps > :not(#pcview) { visibility: hidden; }
+    #pcbody .specs > .spec { min-width: 0; }
+    #pcbody { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+    #pcbody > .lbl { margin: 10px 2px 0; display: flex; justify-content: space-between; gap: 12px; }
+    #pcbody > .lbl:first-child { margin-top: 0; }
+    #pcbody > .lbl i { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--mut); }
+    #pcbody .spec > div:last-child { min-width: 0; }
+    #pcbody .spec .s { font-size: 11.5px; color: var(--mut); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pcset { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: start; }
+    .pcset .card { padding: 10px 14px; }
+    .pcset h4 { font-size: 11.5px; color: var(--dim); font-weight: 600; margin-bottom: 2px; }
+    .pcset .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding: 5px 0; }
+    .pcset .kv + .kv { border-top: 1px solid var(--line); }
+    .pcset .kv span { color: var(--mut); }
+    .pcset .kv i { font-style: normal; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; text-align: right; }
+    .pcchk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pcchk .card { padding: 10px 14px; display: flex; align-items: center; gap: 12px; }
+    .pcchk b { display: block; font-weight: 600; font-size: 13px; }
+    .pcchk small { display: block; color: var(--mut); font-size: 12px; margin-top: 2px; }
+    .pcchk .stt { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--mut); white-space: nowrap; }`;
   document.head.appendChild(css);
+  I.disk = '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M7 14.5h.01M10.5 14.5h6"/>';
+
+  // ---- Bilgisayar: this PC (Apps.ps1 runs PcInfo.ps1); a value that could not be read is not shown ----
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const btn = (id, t) => `<div class="rimbox go sm"><button class="inner" id="${id}">${t}</button><div class="rimbg edge"></div></div>`;
+  const pcv = document.createElement('div');
+  pcv.id = 'pcview';
+  pcv.innerHTML = '<div class="ahd"><div><h1>Bilgisayarın</h1><div class="sub" id="pcsub">Okunuyor…</div></div><div class="ahr">' +
+    btn('pcagain', 'Yenile') + btn('pcback', 'Uygulamalar') + '</div></div><div id="pcbody"></div>';
+  $('s-apps').appendChild(pcv);
+  let pcBusy = false, pcData;
+  function pcLoad() {
+    pcBusy = true; $('pcagain').disabled = true; $('pcagain').textContent = 'Okunuyor…';
+    if (pcData === undefined) $('pcbody').innerHTML = '<div class="aploading"><i></i>Bu bilgisayar okunuyor…</div>';
+    post({ cmd: 'pcinfo' });
+  }
+  function pcOpen() { document.body.classList.add('pcopen'); if (!pcBusy) pcLoad(); }
+  $('pcback').onclick = () => document.body.classList.remove('pcopen');
+  $('pcagain').onclick = () => { if (!pcBusy) pcLoad(); };
+  const specs = (cells) => '<div class="specs">' + cells.map((c) => `<div class="card spec"><div class="ico">${ic(I[c.i] ? c.i : 'gear')}</div><div><div class="k">${esc(c.k)}</div><div class="v" title="${esc(c.v)}">${esc(c.v)}</div>${c.s ? `<div class="s" title="${esc(c.s)}">${esc(c.s)}</div>` : ''}</div></div>`).join('') + '</div>';
+  function pcRender(d) {
+    pcBusy = false; $('pcagain').disabled = false; $('pcagain').textContent = 'Yenile';
+    if (!d) { if (!pcData) $('pcbody').innerHTML = '<div class="aploading">Bu bilgisayar okunamadı.</div>'; $('pcsub').textContent = 'Okunamadı; kayıtlar geliştiriciye gönderildi.'; return; }
+    pcData = d;
+    $('pcsub').textContent = d.last || 'Donanım, BIOS ve kurulumun yaptığı ayarlar, şu anki halleriyle.';
+    let h = '';
+    if (d.hw && d.hw.length) h += '<div class="lbl">Donanım</div>' + specs(d.hw);
+    if (d.bios && d.bios.length) h += '<div class="lbl">BIOS</div>' + specs(d.bios);
+    if (d.biosSet && d.biosSet.groups && d.biosSet.groups.length) {
+      h += `<div class="lbl">BIOS ayarları<i>${esc(d.biosSet.title)}</i></div><div class="pcset">` +
+        d.biosSet.groups.map((g) => `<div class="card"><h4>${esc(g.g)}</h4>` + g.rows.map((r) => `<div class="kv"><span>${esc(r.k)}</span><i>${esc(r.v)}</i></div>`).join('') + '</div>').join('') + '</div>';
+    }
+    if (d.checks && d.checks.length) {
+      h += '<div class="lbl">Kurulumun ayarları</div><div class="pcchk">' + d.checks.map((c) =>
+        `<div class="card"><div><b>${esc(c.n)}</b>${c.d ? `<small>${esc(c.d)}</small>` : ''}</div><span class="stt ${c.kind === 'ok' ? 'ok' : c.kind === 'warn' ? 'warn' : ''}"><i class="dt"></i>${esc(c.v)}</span></div>`).join('') + '</div>';
+    }
+    $('pcbody').innerHTML = h || '<div class="aploading">Bu bilgisayar okunamadı.</div>';
+  }
+  // the header: Bilgisayar and Ekran ayarları are always there (Ekran ayarları opens something only with an NVIDIA card)
+  function headButtons(extra) {
+    $('apright').innerHTML = btn('appc', 'Bilgisayar') + btn('apdisp', 'Ekran ayarları') + extra;
+    $('appc').onclick = pcOpen;
+    $('apdisp').onclick = () => {
+      const d = $('apdisp');
+      if (!R.display) { d.textContent = 'NVIDIA ekran kartı gerekli'; setTimeout(() => { d.textContent = 'Ekran ayarları'; }, 3000); return; }
+      d.disabled = true; d.textContent = 'Açılıyor…'; post({ cmd: 'display' });
+      setTimeout(() => { d.disabled = apPhase === 'run'; d.textContent = 'Ekran ayarları'; }, 4000);
+    };
+  }
 
   // the rows: what Install.ps1 -List / -Check said about each app
   function load(list) {
@@ -60,7 +132,7 @@
     apRun = {}; apPhase = 'load'; apSel = new Set(); document.body.classList.remove('aprun');
     $('aptitle').textContent = 'Uygulamaların';
     $('apsub').textContent = 'Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.';
-    $('apright').innerHTML = '';
+    headButtons('');
     $('aplist').innerHTML = '<div class="aploading"><i></i>Bu bilgisayardaki uygulamalar okunuyor…</div>';
     $('apcount').textContent = ''; $('apnote').textContent = '';
     $('apgotx').textContent = 'Kur'; $('apgo').classList.add('off');
@@ -78,15 +150,10 @@
     $('apsub').textContent = R.auto
       ? 'İsteğe bağlı: kurmak istediklerini seç ve Kur\'a bas. İstemezsen Geç\'e bas, kurulumun özeti açılır.'
       : 'Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.';
-    // Ekran ayarları (NVIDIA only): the setup's display screen in its own window (Apps.ps1 starts Web.ps1 -Display)
-    $('apright').innerHTML = (R.display ? '<div class="rimbox go sm"><button class="inner" id="apdisp">Ekran ayarları</button><div class="rimbg edge"></div></div>' : '') + '<div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div>' +
-      (R.auto ? '<div class="rimbox go sm"><button class="inner" id="apskip">Geç</button><div class="rimbg edge"></div></div>' : '');
+    // Ekran ayarları: the setup's display screen in its own window (Apps.ps1 starts Web.ps1 -Display)
+    headButtons(btn('apcheck', 'Güncellemeleri denetle') + (R.auto ? btn('apskip', 'Geç') : ''));
     if (R.auto) $('apskip').onclick = () => post({ cmd: 'close' });
     $('apcheck').onclick = () => { $('apcheck').textContent = 'Denetleniyor…'; $('apcheck').disabled = true; post({ cmd: 'check' }); };
-    if (R.display) $('apdisp').onclick = () => {
-      const d = $('apdisp'); d.disabled = true; d.textContent = 'Açılıyor…'; post({ cmd: 'display' });
-      setTimeout(() => { d.disabled = apPhase === 'run'; d.textContent = 'Ekran ayarları'; }, 4000);
-    };
     $('apbar').style.width = '0%';
     apMark(false); renderApps();
   };
@@ -115,6 +182,7 @@
   function finish(m) {
     const list = APPS.filter((a) => R.run.includes(a.n));
     apFinish(list);
+    headButtons($('apright').innerHTML);
     const fails = R.run.filter((n) => apRun[n] && apRun[n].st === 'fail');
     const okCount = R.run.length - fails.length;
     const parts = [];
@@ -147,6 +215,7 @@
     // DDU goes in first when the NVIDIA update needs it
     add(m) { if (!R.run.includes(m.name)) { R.run.unshift(m.name); apRun[m.name] = { st: 'q', p: 0 }; paint(); } },
     note(m) { R.note = m.text || ''; },
+    pcinfo(m) { pcRender(m.data); },
     checked(m) {
       if (m.list) R.list = m.list;
       if (apPhase === 'pick') renderAppsScreen();

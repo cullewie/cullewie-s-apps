@@ -5,8 +5,9 @@
 #   -Auto                opened by the setup (cullewie-s-progress) at its end: the same list, optional; nothing starts
 #                        by itself: Kur installs the picked apps, Geç (or closing the window) skips them
 #   -Demo                the page plays the install through by itself; nothing is downloaded or installed
-# The Ekran ayarları button (NVIDIA only, not in -Auto/-Resume) opens the setup's display screen: Web.ps1 -Display from
-# the newest setup release (C:\ProgramData\Cullewie\Releases), the same screen as the setup's last step.
+# The Ekran ayarları button (always there; it opens something only with an NVIDIA card, not in -Resume) opens the
+# setup's display screen: Web.ps1 -Display from the newest setup release (C:\ProgramData\Cullewie\Releases), the same
+# screen as the setup's last step. The Bilgisayar button shows this PC: hardware, BIOS, what the setup set (PcInfo.ps1).
 #   -Resume              the sign-in after an NVIDIA update's safe mode (task cullewie-nvidia): installs the new driver
 # The logs go to the developer by themselves (Send-Logs.ps1, names hidden): while an install runs, every 30 seconds
 # when they changed, and once more at its end; each upload is kept. Not in -Auto: the setup sends them then.
@@ -100,6 +101,37 @@ $script:CheckTimer.Add_Tick({
     Remove-Item -LiteralPath $script:Checker.Out -Force -ErrorAction SilentlyContinue
     Send-Page @{ type = 'checked'; list = [object[]]$list }
 })
+
+# ---------- Bilgisayar ----------
+# PcInfo.ps1 in its own hidden PowerShell (the CIM and NVRAM reads take a few seconds); its JSON goes to the page as it
+# is. What it could not read is not shown; the reasons are in Work\pcinfo.json, which goes to the developer with the logs
+$script:Info = $null
+$script:InfoTimer = New-Object Windows.Threading.DispatcherTimer
+$script:InfoTimer.Interval = [TimeSpan]::FromMilliseconds(400)
+$script:InfoTimer.Add_Tick({
+    if (-not $script:Info.Process.HasExited) { return }
+    $script:InfoTimer.Stop()
+    $json = ''
+    try { $json = [IO.File]::ReadAllText($script:Info.Out, [Text.Encoding]::UTF8).Trim() } catch { }
+    Remove-Item -LiteralPath $script:Info.Out -Force -ErrorAction SilentlyContinue
+    $script:Info = $null
+    if (-not $json.StartsWith('{')) { $json = 'null' }
+    try { $wv.CoreWebView2.PostWebMessageAsJson('{"type":"pcinfo","data":' + $json + '}') } catch { }
+    # the reasons for what could not be read reach the developer (in -Auto the setup sends the logs)
+    if (-not $Demo -and -not $Auto) {
+        if (-not $script:LiveSession) { $script:LiveSession = 'pcinfo-' + (Get-Date -Format 'yyyyMMdd-HHmmss') }
+        Start-SendLogs
+    }
+})
+function Start-PcInfo {
+    if ($script:Info) { return }
+    $file = Join-Path $PSScriptRoot 'PcInfo.ps1'
+    if (-not (Test-Path -LiteralPath $file)) { Send-Page @{ type = 'pcinfo'; data = $null }; return }
+    $out = Join-Path $env:TEMP ('cullewie-pcinfo-' + [guid]::NewGuid().ToString('N') + '.json')
+    $p = Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$file`"", '-Out', "`"$out`"") -WindowStyle Hidden -PassThru
+    $script:Info = @{ Process = $p; Out = $out }
+    $script:InfoTimer.Start()
+}
 
 # ---------- the logs to the developer ----------
 $script:Sender = $null; $script:SendNext = $null; $script:LiveSession = ''; $script:LiveAt = [datetime]::MinValue
@@ -234,11 +266,12 @@ $wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
         try {
             switch ($msg.cmd) {
                 'hello' {
-                    $script:DisplayPage = if (-not $Demo -and -not $Auto -and -not $Resume) { try { Get-DisplayPage } catch { $null } } else { $null }
+                    $script:DisplayPage = if (-not $Demo -and -not $Resume) { try { Get-DisplayPage } catch { $null } } else { $null }
                     Send-Page @{ type = 'init'; demo = [bool]$Demo; auto = [bool]$Auto; resume = [bool]$Resume; display = [bool]$script:DisplayPage; list = [object[]](Get-List) }
                 }
                 'display' { if ($script:DisplayPage) { Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$($script:DisplayPage)`"", '-Display') -WindowStyle Hidden } }
                 'check' { if (-not $script:Checker -or $script:Checker.Process.HasExited) { $script:Checker = Start-Installer '-Check'; $script:CheckTimer.Start() } }
+                'pcinfo' { if (-not $Demo) { Start-PcInfo } }
                 'install' { if (-not $Demo) { Start-Install @($msg.names) } }
                 'close' { $win.Close() }
                 'min' { $win.WindowState = 'Minimized' }

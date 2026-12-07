@@ -1,7 +1,8 @@
 # cullewie: sends this PC's cullewie logs to the developer, so failed setups can be read without asking for files.
 # The receiver is a Cloudflare Worker (worker/cullewie-logs.js in the repo) that keeps an upload 180 days; only the
 # developer can read them back. What goes, in one zip: the two newest setup runs (C:\ProgramData\Cullewie\Logs), the
-# setup's work logs (Cullewie\Work), the apps' install logs, a short system summary and the end of CBS.log.
+# setup's work logs (Cullewie\Work), the apps' install logs, a short system summary, the end of CBS.log and, once per
+# session, the BIOS setting variables from UEFI NVRAM (Nvram.ps1; read only, never passwords, keys or the TPM).
 # Before anything leaves the PC, user names, full names, the computer name, account SIDs and e-mail addresses are
 # replaced with <user>, <pc>, <sid> and <email>.
 #   -Kind apps|progress   who sends (stored with the upload)
@@ -117,6 +118,27 @@ try {
     }
     Add-File 'windows/CBS.log' (Join-Path $env:SystemRoot 'Logs\CBS\CBS.log') 1MB
 
+    # ---------- the BIOS settings (UEFI NVRAM, read only) ----------
+    # once per session (the first upload; every upload without -Session): the setting variables' bytes as hex, so the
+    # developer can decode them with the BIOS dictionary of this board and version. Password, key, license and TPM
+    # variables are never read (Nvram.ps1). A read error goes in bios/errors.txt.
+    $biosMark = if ($Session) { Join-Path (Join-Path $Root 'Uploads') "$Session.bios" } else { '' }
+    if (-not $biosMark -or -not (Test-Path -LiteralPath $biosMark)) {
+        $biosErr = New-Object System.Collections.Generic.List[string]
+        try {
+            . (Join-Path $PSScriptRoot 'Nvram.ps1')
+            $index = New-Object System.Collections.Generic.List[string]
+            foreach ($v in @(Get-NvramSetupVars)) {
+                $index.Add(("{0}`t{1}`t0x{2:X}`t{3}`t{4}" -f $v.Name, $v.Guid, $v.Attr, $(if ($v.Bytes) { $v.Bytes.Length } else { -1 }), $v.Error))
+                if ($v.Bytes) { $items.Add(@{ Name = "bios/$($v.Name).hex"; Text = ([BitConverter]::ToString($v.Bytes) -replace '-', '') }) }
+                else { $biosErr.Add("$($v.Name) $($v.Guid): $($v.Error)") }
+            }
+            $items.Add(@{ Name = 'bios/index.txt'; Text = ("name`tguid`tattributes`tsize`terror`r`n" + ($index -join "`r`n")) })
+        }
+        catch { $biosErr.Add($_.Exception.Message) }
+        if ($biosErr.Count) { $items.Add(@{ Name = 'bios/errors.txt'; Text = ($biosErr -join "`r`n") }) }
+    }
+
     # ---------- the system summary ----------
     if (-not $Version) { try { $Version = 'apps-' + (Get-Content -LiteralPath (Join-Path $apps 'manifest.sha256') -Raw).Trim().Substring(0, 12).ToLowerInvariant() } catch { $Version = 'unknown' } }
     $sys = New-Object System.Collections.Generic.List[string]
@@ -124,6 +146,8 @@ try {
     Add-Line 'sent' { '{0:yyyy-MM-ddTHH:mm:ss} (local), kind {1}, release {2}' -f (Get-Date), $Kind, $Version }
     Add-Line 'windows' { $o = Get-CimInstance Win32_OperatingSystem; $ubr = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR; '{0} {1}.{2}, installed {3:yyyy-MM-dd}, language {4}' -f $o.Caption, $o.BuildNumber, $ubr, $o.InstallDate, $o.OSLanguage }
     Add-Line 'last boot' { '{0:yyyy-MM-ddTHH:mm:ss} ({1})' -f (Get-CimInstance Win32_OperatingSystem).LastBootUpTime, (Get-CimInstance Win32_ComputerSystem).BootupState }
+    Add-Line 'board' { $b = Get-CimInstance Win32_BaseBoard; '{0} {1} (rev {2})' -f $b.Manufacturer, $b.Product, $b.Version }
+    Add-Line 'bios' { $b = Get-CimInstance Win32_BIOS; '{0} {1}, released {2:yyyy-MM-dd}, firmware {3}' -f $b.Manufacturer, $b.SMBIOSBIOSVersion, $b.ReleaseDate, $env:firmware_type }
     Add-Line 'cpu' { (Get-CimInstance Win32_Processor | ForEach-Object { $_.Name.Trim() }) }
     Add-Line 'gpu' { Get-CimInstance Win32_VideoController | ForEach-Object { '{0} (driver {1})' -f $_.Name, $_.DriverVersion } }
     Add-Line 'memory' { '{0:0.0} GB' -f ((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB) }
@@ -176,6 +200,7 @@ try {
     }
     if (-not $id) { throw "upload failed: $last" }
     if ($state) { try { Set-Content -LiteralPath $state -Value $hash -Encoding ASCII } catch { } }
+    if ($biosMark) { try { Set-Content -LiteralPath $biosMark -Value $id -Encoding ASCII } catch { } }
     try { Add-Content -LiteralPath (Join-Path $Root 'uploads.txt') -Value ('{0:yyyy-MM-ddTHH:mm:ss} {1} {2} {3} KB' -f (Get-Date), $Kind, $id, [int]($bytes.Length / 1KB)) -Encoding UTF8 } catch { }
     Write-Result "ok $id"
 }

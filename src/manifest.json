@@ -8,8 +8,8 @@
                   },
                   {
                       "path":  "Apps.ps1",
-                      "size":  17287,
-                      "sha256":  "fb2c8edc36f07a7f4c4b19c109a8ff76cd16be754733091eb07d55bae8196448"
+                      "size":  19232,
+                      "sha256":  "409e1107ffb8c9a33624651153cdd50bd98171a793868219e8993fdc7e826ca9"
                   },
                   {
                       "path":  "Nvidia.ps1",
@@ -23,8 +23,18 @@
                   },
                   {
                       "path":  "Send-Logs.ps1",
-                      "size":  14493,
-                      "sha256":  "f0c6d1b27ed5047295a213925ab14bffa62b65dc490b4342fdb26c2c29059582"
+                      "size":  16528,
+                      "sha256":  "50734816d88634855767dfbd5af6354872e8733d92d25f4cbdf46de624e4d99e"
+                  },
+                  {
+                      "path":  "Nvram.ps1",
+                      "size":  4971,
+                      "sha256":  "93930ac4073a3e563cb4a895f6d476b87982aca376100aff4c5f6f20332893d7"
+                  },
+                  {
+                      "path":  "PcInfo.ps1",
+                      "size":  16894,
+                      "sha256":  "3a899f7e6f8055d9588e9a44ffa002ce7596521805460e2e5843194061cb456a"
                   },
                   {
                       "path":  "Notify.ps1",
@@ -38,8 +48,8 @@
                   },
                   {
                       "path":  "web/bridge.js",
-                      "size":  13737,
-                      "sha256":  "fe09676cb7f6bacf306da85771da524957e62b911df7c160bcc5e80b7990cacb"
+                      "size":  18961,
+                      "sha256":  "38aa1571735f0ee84cb39ed5b62ea56907abdc68a3cf056c24a8b38ac9d19f19"
                   },
                   {
                       "path":  "web/notify.html",

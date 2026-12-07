@@ -74,7 +74,7 @@ try {
     foreach ($u in $users) { Stop-Process -Id $u.ProcessId -Force -ErrorAction SilentlyContinue }
     foreach ($u in $users) { Wait-Process -Id $u.ProcessId -Timeout 15 -ErrorAction SilentlyContinue }
     # in place: the old program files go (the TeamSpeak marker and the install logs stay)
-    $oldFiles = 'Install.ps1', 'Install.sha256', 'Apps.ps1', 'Nvidia.ps1', 'Vibrance.ps1', 'Notify.ps1', 'Send-Logs.ps1', 'manifest.json', 'web', 'WebView2'
+    $oldFiles = 'Install.ps1', 'Install.sha256', 'Apps.ps1', 'Nvidia.ps1', 'Vibrance.ps1', 'Notify.ps1', 'Send-Logs.ps1', 'Nvram.ps1', 'PcInfo.ps1', 'manifest.json', 'web', 'WebView2'
     foreach ($try in 1..5) {
         foreach ($old in $oldFiles) { Remove-Item -LiteralPath (Join-Path $dir $old) -Recurse -Force -ErrorAction SilentlyContinue }
         $left = @($oldFiles | Where-Object { Test-Path -LiteralPath (Join-Path $dir $_) })

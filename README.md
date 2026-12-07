@@ -26,12 +26,23 @@ $AppsOnly = 1; iwr 'https://github.com/cullewie/cullewie-s-apps/raw/refs/heads/m
 
 Bu komut Windows kurulumunu başlatmaz. Uygulama penceresini ve Başlat menüsü kaydını kurar, pencereyi açar.
 
+## Bilgisayar paneli
+
+Uygulama penceresinde **Bilgisayar** butonu bu bilgisayarı gösterir:
+
+- **Donanım:** Windows, işlemci, bellek, ekran kartı, monitör, sistem diski.
+- **BIOS:** anakart, BIOS sürümü, UEFI, Secure Boot, TPM, sanallaştırma, bellek hızı.
+- **BIOS ayarları:** RAM, FCLK, voltaj, zamanlamalar, PBO, SVM, CSM, Resize BAR. Yalnız ayar yerleri bilinen kartta görünür: şimdilik ROG STRIX X870-A GAMING WIFI, BIOS 2503 ([cs2-bios-settings](https://github.com/cullewie/cs2-bios-settings)).
+- **Kurulumun ayarları:** güç planı, Timer Resolution, Windows Update, Store, Xbox, Defender, dijital canlılık, saydamlık. Şu anki halleriyle.
+
+Okunamayan değer panelde görünmez. Nedeni kayıtlarla geliştiriciye gider. **Ekran ayarları** butonu da her zaman görünür. Yalnız NVIDIA ekran kartında çalışır.
+
 ## Kayıtlar (log) geliştiriciye gider
 
 Kurulum ve uygulama kurulumu çalışırken kayıtlar geliştiriciye otomatik gönderilir. Amaç hataları bulup düzeltmektir.
 
-- **Ne zaman:** kurulumda her yeni adımda, kayıtlar değiştikçe en az dakikada bir ve özet ekranında. Uygulama penceresinde kurulum boyunca 30 saniyede bir ve kurulum sonunda.
-- **Ne gider:** son iki kurulumun kayıtları (`C:\ProgramData\Cullewie\Logs`), çalışma kayıtları (`Cullewie\Work`), uygulama kurulum kayıtları, kısa bir sistem özeti (Windows sürümü, işlemci, ekran kartı, bellek, disk, Windows bileşen hizmetinin durumu) ve `CBS.log` dosyasının sonu.
+- **Ne zaman:** kurulumda her yeni adımda, kayıtlar değiştikçe en az dakikada bir ve özet ekranında. Uygulama penceresinde kurulum boyunca 30 saniyede bir ve kurulum sonunda. Uygulama penceresinde **Bilgisayar** açılınca bir kez.
+- **Ne gider:** son iki kurulumun kayıtları (`C:\ProgramData\Cullewie\Logs`), çalışma kayıtları (`Cullewie\Work`), uygulama kurulum kayıtları, kısa bir sistem özeti (Windows sürümü, işlemci, ekran kartı, bellek, disk, Windows bileşen hizmetinin durumu, anakart ve BIOS sürümü), `CBS.log` dosyasının sonu ve oturum başına bir kez BIOS ayarları: UEFI NVRAM'deki ayar değişkenlerinin ham baytları. Bunlar yalnız okunur. Parola, anahtar, lisans ve TPM değişkenleri hiç okunmaz.
 - **Gizlenen:** kullanıcı adları, ad soyad, bilgisayar adı, hesap SID'leri ve e-posta adresleri, göndermeden önce `<user>`, `<pc>`, `<sid>` ve `<email>` ile değiştirilir.
 - **Saklama:** her gönderim ayrı saklanır ve 180 gün sonra silinir. Kayıtları yalnız geliştirici okuyabilir.
 - **Kapatmak için:** `C:\ProgramData\Cullewie\no-upload` adında boş bir dosya oluştur. Gönderim durur.
