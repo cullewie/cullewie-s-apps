@@ -8,8 +8,8 @@
                   },
                   {
                       "path":  "Apps.ps1",
-                      "size":  17079,
-                      "sha256":  "75257aa3773769139eb49913ab2504aad5ecf7ceddebf0782b3288bfb1d0b8d5"
+                      "size":  17210,
+                      "sha256":  "44d1f9d479ba34e66b02c628af15da2460baa6352254e88479c0d524198308ad"
                   },
                   {
                       "path":  "Nvidia.ps1",

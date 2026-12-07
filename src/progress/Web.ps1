@@ -413,13 +413,14 @@ $wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
     $c.Settings.IsZoomControlEnabled = $false; $c.Settings.AreBrowserAcceleratorKeysEnabled = $false
     # the page's files come from this process, not from the folder: the folder is readable only by administrators and
     # SYSTEM, and WebView2's own processes run sandboxed, so a folder mapping cannot read it (ERR_FILE_NOT_FOUND)
+    # no-store: WebView2 keeps its cache between runs; a new release's page must never show an old file
     $c.AddWebResourceRequestedFilter('https://app.cullewie/*', [Microsoft.Web.WebView2.Core.CoreWebView2WebResourceContext]::All)
     $c.Add_WebResourceRequested({ param($s2, $a)
         $name = ([Uri]$a.Request.Uri).AbsolutePath.TrimStart('/').ToLowerInvariant()
         $bytes = $script:WebFiles[$name]
         if ($bytes) {
             $type = switch ([IO.Path]::GetExtension($name)) { '.html' { 'text/html; charset=utf-8' } '.js' { 'text/javascript; charset=utf-8' } '.ico' { 'image/x-icon' } default { 'application/octet-stream' } }
-            $a.Response = $s2.Environment.CreateWebResourceResponse((New-Object IO.MemoryStream (, $bytes)), 200, 'OK', "Content-Type: $type")
+            $a.Response = $s2.Environment.CreateWebResourceResponse((New-Object IO.MemoryStream (, $bytes)), 200, 'OK', "Content-Type: $type`r`nCache-Control: no-store")
         }
         else { $a.Response = $s2.Environment.CreateWebResourceResponse($null, 404, 'Not Found', '') }
     })
