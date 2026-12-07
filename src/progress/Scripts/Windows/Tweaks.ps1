@@ -468,10 +468,10 @@ $work = Join-Path $env:ProgramData 'Cullewie\Work'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
 # TrustedInstaller is held until the next restart: a component change waits for it (the optional features and
-# capabilities removed above, Remote Desktop Connection, or an update), so Windows keeps the service running and it
-# accepts no stop. Waiting cannot help then (it stalled setup 10 minutes per step on PCs that were not freshly installed).
+# capabilities removed above, Remote Desktop Connection, or an update), so Windows set it to automatic, keeps it
+# running and it accepts no stop. Waiting cannot help then (it stalled setup 10 minutes per step on PCs that were
+# not freshly installed). A pending restart alone is not enough: on a fresh install the service still stops.
 function Test-TrustedHeld {
-    if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { return $true }
     $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue
     [bool]($svc -and $svc.State -eq 'Running' -and $svc.StartMode -eq 'Auto' -and -not $svc.AcceptStop)
 }

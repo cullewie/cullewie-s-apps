@@ -69,10 +69,9 @@ $ServicesOff = @'
         Clear-Host
 
         # TrustedInstaller is held until the next restart: a component change waits for it (Tweaks removes optional
-        # features and capabilities, or an update), so Windows keeps the service running and it accepts no stop.
-        # Waiting cannot help then (it stalled setup 10 minutes on PCs that were not freshly installed).
+        # features and capabilities, or an update), so Windows set it to automatic, keeps it running and it accepts
+        # no stop. Waiting cannot help then (it stalled setup 10 minutes on PCs that were not freshly installed).
         function Test-TrustedHeld {
-            if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { return $true }
             $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue
             [bool]($svc -and $svc.State -eq 'Running' -and $svc.StartMode -eq 'Auto' -and -not $svc.AcceptStop)
         }

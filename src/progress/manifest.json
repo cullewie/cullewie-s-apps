@@ -123,8 +123,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Services.ps1",
-                      "size":  40751,
-                      "sha256":  "0cb0e25c490efd4e732fae790c79b03d3f82fa863db1730a977f663d6e7a4e8c"
+                      "size":  40616,
+                      "sha256":  "4abf669f6963755e5319d17a3cfb7c9abdcbacc669d8ffd3a0ca52b16dcc1516"
                   },
                   {
                       "path":  "Scripts/Windows/Store-Xbox.ps1",
@@ -143,8 +143,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Tweaks.ps1",
-                      "size":  93517,
-                      "sha256":  "70908e4c744832eb96d394c6f55b12c422615648e376ea05e4b882d0520db82b"
+                      "size":  93475,
+                      "sha256":  "e8fc7a31d283d455b86fb4813c466931393144fd88697e5a263bb1587dfe06c1"
                   },
                   {
                       "path":  "Scripts/Windows/Vanilla.ps1",
