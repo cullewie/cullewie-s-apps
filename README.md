@@ -10,7 +10,7 @@ iwr 'https://github.com/cullewie/cullewie-s-apps/raw/refs/heads/main/IWR.ps1' -u
 
 Açılan pencere bilgisayarının özelliklerini ve yapılacakları gösterir. 15 saniye sonra kurulum kendiliğinden başlar.
 
-Bilgisayar kurulum sırasında birkaç kez yeniden başlar. Her açılışta Windows'a giriş yapman yeterli. Windows kısmı bitince uygulama penceresi açılır ve eksik uygulamaları kurar. En sonda kurulum özeti gelir.
+Bilgisayar kurulum sırasında birkaç kez yeniden başlar. Her açılışta Windows'a giriş yapman yeterli. Windows kısmı bitince uygulama penceresi açılır. Uygulama kurmak isteğe bağlıdır: eksik olanlar seçili gelir, **Kur** seçilenleri kurar, **Geç** hiçbirini kurmaz. En sonda kurulum özeti gelir.
 
 Kurulum bitince Microsoft Store kaldırılmış ve Windows Update kapatılmış olur.
 

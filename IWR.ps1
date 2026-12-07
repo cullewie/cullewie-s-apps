@@ -8,8 +8,8 @@ param()
 #  2. Registers a logon task (cullewie-apps-check) that looks for a newer NVIDIA driver at every sign-in (Notify.ps1).
 #  3. Downloads the setup, this repo's copy of cullewie-s-progress (folder src/progress, All-in only), from the same commit
 #     into C:\ProgramData\Cullewie\Releases\<commit>: progress/manifest.json, checked against its own pin, then every
-#     file it lists. Then opens its window. At the end of the setup that window opens the apps window, which installs
-#     the apps, and shows the summary last.
+#     file it lists. Then opens its window. At the end of the setup that window opens the apps window (installing the apps
+#     is optional there: Kur or Geç), and shows the summary last.
 #  With $AppsOnly = 1 typed before the command: steps 1 to 3 run, but the setup does not start; the apps window opens.
 & {
 $ErrorActionPreference = 'Stop'

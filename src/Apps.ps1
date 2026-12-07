@@ -2,7 +2,8 @@
 # design preview, so the window looks exactly like it. This script runs Install.ps1 and tells the page what happens;
 # the page tells this script what the user picked (postMessage, JSON both ways). Run as administrator.
 #   (no switch)          the list: missing apps and newer versions are picked; Kur installs them
-#   -Auto                the logon task after cullewie-s-progress: the same, and the install starts by itself
+#   -Auto                opened by the setup (cullewie-s-progress) at its end: the same list, optional; nothing starts
+#                        by itself: Kur installs the picked apps, Geç (or closing the window) skips them
 #   -Demo                the page plays the install through by itself; nothing is downloaded or installed
 # The Ekran ayarları button (NVIDIA only, not in -Auto/-Resume) opens the setup's display screen: Web.ps1 -Display from
 # the newest setup release (C:\ProgramData\Cullewie\Releases), the same screen as the setup's last step.
@@ -255,7 +256,7 @@ $win.Add_ContentRendered({ $win.Topmost = $true; $win.Activate(); $win.Topmost =
 if ($script:NoWebView) { throw 'WebView2 did not start' }
 }
 catch {
-    # no window: with -Auto the apps are installed anyway, in a console that shows Install.ps1's own lines
+    # no window: with -Resume the new NVIDIA driver is installed anyway, in a console that shows Nvidia.ps1's own lines;
+    # with -Auto nothing is installed (the apps after the setup are optional)
     if ($Resume -and -not $script:Worker -and -not $Demo) { & $ps -NoLogo -NoProfile -ExecutionPolicy Bypass -File $Nvidia -Resume }
-    elseif ($Auto -and -not $script:Worker -and -not $Demo) { & $ps -NoLogo -NoProfile -ExecutionPolicy Bypass -File $Installer }
 }

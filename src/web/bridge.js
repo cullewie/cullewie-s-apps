@@ -44,6 +44,8 @@
   renderApps = () => {
     baseRender();
     if (apPhase === 'pick') $('apnote').textContent = '';
+    // after the setup (-Auto) the apps are optional: with nothing picked the big button skips them
+    if (R.auto && apPhase === 'pick' && !apSel.size) $('apgotx').textContent = 'Geç';
     // a row's problem (a failed install, a page that could not be read) shows under its name
     document.querySelectorAll('.aprow').forEach((e) => {
       const a = APPS.find((x) => x.n === e.dataset.a), r = apRun[a.n], why = r && r.st === 'fail' ? r.detail : '';
@@ -73,9 +75,13 @@
     load(R.list);
     apSel = new Set(APPS.filter(needs).map((a) => a.n));
     $('aptitle').textContent = 'Uygulamaların';
-    $('apsub').textContent = 'Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.';
+    $('apsub').textContent = R.auto
+      ? 'İsteğe bağlı: kurmak istediklerini seç ve Kur\'a bas. İstemezsen Geç\'e bas, kurulumun özeti açılır.'
+      : 'Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.';
     // Ekran ayarları (NVIDIA only): the setup's display screen in its own window (Apps.ps1 starts Web.ps1 -Display)
-    $('apright').innerHTML = (R.display ? '<div class="rimbox go sm"><button class="inner" id="apdisp">Ekran ayarları</button><div class="rimbg edge"></div></div>' : '') + '<div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div>';
+    $('apright').innerHTML = (R.display ? '<div class="rimbox go sm"><button class="inner" id="apdisp">Ekran ayarları</button><div class="rimbg edge"></div></div>' : '') + '<div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div>' +
+      (R.auto ? '<div class="rimbox go sm"><button class="inner" id="apskip">Geç</button><div class="rimbg edge"></div></div>' : '');
+    if (R.auto) $('apskip').onclick = () => post({ cmd: 'close' });
     $('apcheck').onclick = () => { $('apcheck').textContent = 'Denetleniyor…'; $('apcheck').disabled = true; post({ cmd: 'check' }); };
     if (R.display) $('apdisp').onclick = () => {
       const d = $('apdisp'); d.disabled = true; d.textContent = 'Açılıyor…'; post({ cmd: 'display' });
@@ -136,7 +142,7 @@
       if (m.list) R.list = m.list;
       if (screen === 'apps') renderAppsScreen(); else show('apps');
       if (R.resume && !R.demo) { apSel = new Set([NV]); renderApps(); setTimeout(apStart, 900); }
-      else if (R.auto && !R.demo && apSel.size) setTimeout(apStart, 900);
+      // after the setup (-Auto) nothing starts by itself: the apps are optional, the user picks them or skips
     },
     // DDU goes in first when the NVIDIA update needs it
     add(m) { if (!R.run.includes(m.name)) { R.run.unshift(m.name); apRun[m.name] = { st: 'q', p: 0 }; paint(); } },
