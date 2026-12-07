@@ -132,7 +132,7 @@ $known = @{
             @('Bellek', 'Memory Context Restore', 'OCMR', 0x08C3, 1, @{ 1 = 'Enabled' }),
             @('İşlemci', 'Precision Boost Overdrive', 'AOD', 0x009A, 1, @{ 2 = 'Advanced' }),
             @('İşlemci', 'Boost Clock Override', 'AOD', 0x00AE, 1, '+MHz'),
-            @('İşlemci', 'Curve Optimizer', 'AOD', 0x00B6, 1, @{ 0 = 'Disabled' }),
+            @('İşlemci', 'Curve Optimizer', 'AOD', 0x00B6, 1, @{ 0 = 'Disabled'; 1 = 'All Cores' }),
             @('İşlemci', 'SMT', 'CBS', 0x0035, 1, @{ 1 = 'Auto' }),
             @('İşlemci', 'Global C-state', 'CBS', 0x0029, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
             @('Sistem', 'SVM (sanallaştırma)', 'SETUP', 0x00F1, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
