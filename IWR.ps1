@@ -66,7 +66,7 @@ try {
         if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne ([string]$entry.sha256).ToUpperInvariant()) { throw "SHA-256 mismatch: $rel" }
     }
     # in place: the old program files go (the TeamSpeak marker and the install logs stay)
-    foreach ($old in 'Install.ps1', 'Install.sha256', 'Apps.ps1', 'Nvidia.ps1', 'Vibrance.ps1', 'Notify.ps1', 'manifest.json', 'web', 'WebView2') {
+    foreach ($old in 'Install.ps1', 'Install.sha256', 'Apps.ps1', 'Nvidia.ps1', 'Vibrance.ps1', 'Notify.ps1', 'Send-Logs.ps1', 'manifest.json', 'web', 'WebView2') {
         Remove-Item -LiteralPath (Join-Path $dir $old) -Recurse -Force -ErrorAction SilentlyContinue
     }
     Get-ChildItem -LiteralPath $stage | Move-Item -Destination $dir -Force

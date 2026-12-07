@@ -17,6 +17,8 @@
 #   -Continue            logon task after a Windows Update restart: starts the full setup again in the saved mode
 #   -Demo                the page plays the setup through by itself; nothing is started or written
 #   -TestLogs <folder>   tests: follows the run log in that folder; a sleeping process stands in for the Launcher
+# The run's logs go to the developer live (Send-Logs.ps1 from the apps folder, names hidden): at each new step line,
+# at least every minute while they change, and once more at the summary; every upload is kept as its own snapshot.
 param([switch]$Resume, [string]$SafeScript = '', [switch]$Done, [switch]$Auto, [switch]$Vanilla, [switch]$Continue, [switch]$Demo,
       [switch]$Display, [string]$Folder = '', [string]$TestLogs = '')
 
@@ -165,6 +167,7 @@ function Update-Live {
         return
     }
     if (-not $script:Expected.Count) { Set-ModeFromRun $run }
+    $script:LiveRun = $run; $script:LiveLines = @($state.Lines).Count
     $rows = @(Get-StepRows -Expected $script:Expected -Lines $state.Lines -Running $state.Running)
     $fails = @($rows | Where-Object State -eq 'Fail')
     $banner = if ($fails.Count) { 'Hata veren adım: ' + (($fails | ForEach-Object Label) -join ', ') + '. Kurulum devam edebiliyorsa devam ediyor; ayrıntılar kayıtta.' } else { '' }
@@ -231,6 +234,7 @@ function Set-DisplayInit($Init) {
 }
 function Send-Summary {
     $script:DoneShown = $true
+    Send-LiveLogs -Final
     $note = if ($script:DisplayNote) { $script:DisplayNote } else { 'Bilgisayar kullanıma hazır.' }
     Send-Page @{ type = 'summary'; groups = [object[]](Get-Groups); note = $note; kind = $(if ($script:DisplayNote) { 'bad' } else { '' }) }
 }
@@ -290,6 +294,35 @@ $script:AppsTimer.Add_Tick({
     $win.Topmost = $true; $win.Activate(); $win.Topmost = $false
     & $script:AppsNext
 })
+
+# ---------- the run's logs to the developer, live ----------
+# Send-Logs.ps1 -Session <run folder>: each upload is a snapshot of its own. One upload at a time; a new step line
+# sends at once, otherwise every minute when the logs changed (-IfChanged), and the summary once more in any case.
+$script:LiveRun = $null; $script:LiveLines = -1; $script:SentLines = -1; $script:SentAt = [datetime]::MinValue
+$script:LiveSender = $null; $script:LiveFinal = $false
+function Send-LiveLogs([switch]$Final) {
+    if ($Demo -or $TestLogs -or $Display) { return }
+    if ($Final) { $script:LiveFinal = $true }
+    if ($script:LiveSender -and -not $script:LiveSender.HasExited) { return }
+    $send = Join-Path $AppsDir 'Send-Logs.ps1'
+    # -Done (the last sign-in) does not follow the run: the summary's upload names it from current.txt
+    if (-not $script:LiveRun -and $script:LiveFinal) {
+        try { $c = (Get-Content -LiteralPath (Join-Path $script:LogRoot 'current.txt') -Raw).Trim(); if ($c -and (Test-Path -LiteralPath $c)) { $script:LiveRun = $c } } catch { }
+    }
+    if (-not $script:LiveRun -or -not (Test-Path -LiteralPath $send)) { return }
+    $final = $script:LiveFinal
+    $due = $final -or $script:LiveLines -ne $script:SentLines -or (-not $script:DoneShown -and ((Get-Date) - $script:SentAt).TotalSeconds -ge 60)
+    if (-not $due) { return }
+    $script:LiveFinal = $false; $script:SentLines = $script:LiveLines; $script:SentAt = Get-Date
+    $a = @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$send`"", '-Kind', 'progress', '-Version', (Split-Path $PSScriptRoot -Leaf),
+           '-Session', (Split-Path $script:LiveRun -Leaf), '-Auto')
+    if (-not $final) { $a += '-IfChanged' }
+    $script:LiveSender = Start-Process -FilePath $ps -ArgumentList $a -WindowStyle Hidden -PassThru
+}
+$script:LiveTimer = New-Object Windows.Threading.DispatcherTimer
+$script:LiveTimer.Interval = [TimeSpan]::FromSeconds(3)
+$script:LiveTimer.Add_Tick({ try { Send-LiveLogs } catch { } })
+$script:LiveTimer.Start()
 
 # ---------- the end: disk cleanup, then a restart ----------
 function Start-Cleanup {
