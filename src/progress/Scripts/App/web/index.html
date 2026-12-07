@@ -1242,7 +1242,7 @@ function renderPc() {
   }).join('');
   const TODO = [['refresh', 'Windows güncellemeleri'], ['download', 'Temiz NVIDIA sürücüsü'], ['bolt', 'Güç planı'], ['sliders', 'Sistem ayarları'], ['monitor', 'Ekran ayarları'], ['bag', 'Uygulamalar']];
   $('todo').innerHTML = TODO.map(([i, t], k) => `<div class="card spec"><div class="ico">${ic(i)}</div><div style="min-width:0"><div class="k">${k + 1}. adım</div><div class="v">${t}</div></div></div>`).join('');
-  $('pcapps').innerHTML = APPS.filter(a => a.n !== 'NVIDIA sürücüsü').map(a => {
+  $('pcapps').innerHTML = APPS.filter(a => a.n !== 'NVIDIA sürücüsü' && !a.skip).map(a => {
     // have: undefined while this PC is still being read (the real window), null when not installed
     const src = APPICON[ICONKEY[a.n]], todo = a.have !== undefined && needs(a);
     const [cls, tx] = a.have === undefined ? ['', 'Bakılıyor'] : todo ? ['warn', a.have ? 'Güncellenecek' : 'Kurulacak'] : ['ok', 'Kurulu'];

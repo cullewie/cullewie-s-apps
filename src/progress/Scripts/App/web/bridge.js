@@ -144,7 +144,7 @@ window.FAI = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#e05a4f
   APPS.forEach((a) => { a.have = undefined; a.newest = undefined; });
   function setApps(list) {
     const rows = {}; (list || []).forEach((r) => { rows[r.Name] = r; });
-    APPS.forEach((a) => { const r = rows[a.n]; a.have = r ? (r.Installed || null) : null; a.newest = undefined; });
+    APPS.forEach((a) => { const r = rows[a.n]; a.have = r ? (r.Installed || null) : null; a.newest = undefined; a.skip = !r; });
     const none = !(list && list.length);
     $('pcapps').style.display = none ? 'none' : ''; $('pcappslbl').style.display = none ? 'none' : '';
     if (screen === 'pc') renderPc();
