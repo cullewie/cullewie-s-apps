@@ -475,6 +475,13 @@ function Test-TrustedHeld {
     $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue
     [bool]($svc -and $svc.State -eq 'Running' -and $svc.StartMode -eq 'Auto' -and -not $svc.AcceptStop)
 }
+# one line for the log: what TrustedInstaller is doing (no log recorded it before, on any PC)
+function Get-TrustedState {
+    $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue
+    $ti = if (Get-Process TiWorker -ErrorAction SilentlyContinue) { 'running' } else { 'not running' }
+    $rp = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+    "TrustedInstaller $($svc.State), start $($svc.StartMode), accepts stop $($svc.AcceptStop); TiWorker $ti; restart pending $rp"
+}
 # Queues $Command for Trusted-Later.ps1, which runs it as TrustedInstaller at the next startup (task
 # 'cullewie-trusted-later', SYSTEM) and then removes itself. Not a failure: the setup ends with a restart.
 function Add-TrustedLater([string]$Command) {
@@ -487,8 +494,10 @@ function Add-TrustedLater([string]$Command) {
         Set-Content -LiteralPath (Join-Path $later $name) -Value $Command -Encoding UTF8 -ErrorAction Stop
         $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $later 'Trusted-Later.ps1')`""
         $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-        Register-ScheduledTask -TaskName 'cullewie-trusted-later' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Force -ErrorAction Stop | Out-Null
-        Write-Host 'TrustedInstaller is not free now (Windows is changing components); this part runs after the restart.' -ForegroundColor DarkGray
+        # a laptop on battery: a task without these never starts
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+        Register-ScheduledTask -TaskName 'cullewie-trusted-later' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
+        Write-Host "TrustedInstaller is not free now (Windows is changing components); this part runs after the restart. ($(Get-TrustedState))" -ForegroundColor DarkGray
     }
     catch {
         Write-Host "TrustedInstaller is not free now, and this part could not be queued for after the restart: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -511,7 +520,7 @@ function Run-Trusted([string]$Command) {
         if (Test-TrustedHeld) { Add-TrustedLater $Command; return }
         # idle: stop it politely; busy with servicing (TiWorker) or still starting: wait
         if (-not (Get-Process TiWorker -ErrorAction SilentlyContinue)) { Stop-Service TrustedInstaller -ErrorAction SilentlyContinue }
-        elseif (-not $said) { Write-Host "Waiting for TrustedInstaller: Windows is busy installing components (up to 3 minutes)..." -ForegroundColor DarkGray; $said = $true }
+        elseif (-not $said) { Write-Host "Waiting for TrustedInstaller: Windows is busy installing components (up to 3 minutes)... ($(Get-TrustedState))" -ForegroundColor DarkGray; $said = $true }
         if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller stayed busy with Windows servicing.' -ForegroundColor Yellow; $global:CullewieTrustedBusy = $true; Add-TrustedLater $Command; return }
         Start-Sleep -Seconds 2
     }
@@ -664,8 +673,9 @@ Windows Registry Editor Version 5.00
 '@
 
 Write-Host 'Control Panel and Settings: optimize'
+# camsvc holds the database: stopped here and again in the command (a queued command runs after the restart)
 Stop-Service -Name camsvc -Force -ErrorAction SilentlyContinue
-Run-Trusted "Remove-Item `"$env:ProgramData\Microsoft\Windows\CapabilityAccessManager\CapabilityConsentStorage.db*`" -Force"
+Run-Trusted "Stop-Service -Name camsvc -Force -ErrorAction SilentlyContinue; Remove-Item `"$env:ProgramData\Microsoft\Windows\CapabilityAccessManager\CapabilityConsentStorage.db*`" -Force"
 cmd /c "reg add `"HKLM\SYSTEM\ControlSet001\Services\CDPUserSvc`" /v `"Start`" /t REG_DWORD /d `"4`" /f >nul 2>&1"
 # '?' stands for '$' in the CloudStore key names below; replaced before import
 $controlPanel = @'
@@ -1579,8 +1589,9 @@ if ($Apps -ne 'off') {
     }
 }
 Import-Reg 'controlpanel' $controlPanel.Replace('?', '$')
+# camsvc holds the database: stopped here and again in the command (a queued command runs after the restart)
 Stop-Service -Name camsvc -Force -ErrorAction SilentlyContinue
-Run-Trusted "Remove-Item `"$env:ProgramData\Microsoft\Windows\CapabilityAccessManager\CapabilityConsentStorage.db*`" -Force"
+Run-Trusted "Stop-Service -Name camsvc -Force -ErrorAction SilentlyContinue; Remove-Item `"$env:ProgramData\Microsoft\Windows\CapabilityAccessManager\CapabilityConsentStorage.db*`" -Force"
 Get-ScheduledTask | Where-Object { $_.TaskName -match 'ScheduledDefrag' } | Disable-ScheduledTask | Out-Null
 powercfg /setdcvalueindex scheme_current sub_none consolelock 0 2>$null
 powercfg /setacvalueindex scheme_current sub_none consolelock 0 2>$null

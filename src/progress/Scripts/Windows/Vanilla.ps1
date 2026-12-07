@@ -412,6 +412,9 @@ Write-Log 'Network: IPv6, file sharing, QoS and discovery back on as the last st
 $offBindings = @(Get-NetAdapterBinding -ComponentID 'ms_tcpip6', 'ms_server', 'ms_msclient', 'ms_pacer', 'ms_lldp', 'ms_lltdio', 'ms_rspndr' -ErrorAction SilentlyContinue | Where-Object { -not $_.Enabled })
 # a startup task an earlier version left for them is not needed any more
 Unregister-ScheduledTask -TaskName ('cullewie-' + 'bindings') -Confirm:$false -ErrorAction SilentlyContinue
+# TrustedInstaller commands Tweaks/Services queued for the next startup would put back what Vanilla Mode undoes
+Unregister-ScheduledTask -TaskName 'cullewie-trusted-later' -Confirm:$false -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $env:ProgramData 'Cullewie\Work\trusted-later') -Recurse -Force -ErrorAction SilentlyContinue
 Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name 'DisabledComponents' -ErrorAction SilentlyContinue
 
 Write-Log "Policies: $($presentPolicies.Count) values removed"

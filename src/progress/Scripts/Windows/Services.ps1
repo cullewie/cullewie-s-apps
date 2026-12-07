@@ -75,6 +75,13 @@ $ServicesOff = @'
             $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue
             [bool]($svc -and $svc.State -eq 'Running' -and $svc.StartMode -eq 'Auto' -and -not $svc.AcceptStop)
         }
+        # one line for the log: what TrustedInstaller is doing (no log recorded it before, on any PC)
+        function Get-TrustedState {
+            $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue
+            $ti = if (Get-Process TiWorker -ErrorAction SilentlyContinue) { 'running' } else { 'not running' }
+            $rp = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+            "TrustedInstaller $($svc.State), start $($svc.StartMode), accepts stop $($svc.AcceptStop); TiWorker $ti; restart pending $rp"
+        }
         # Queues $Command for Trusted-Later.ps1 (copied from the release, path filled in by Services.ps1), which runs it as
         # TrustedInstaller at the next startup (task 'cullewie-trusted-later', SYSTEM) and then removes itself.
         function Add-TrustedLater([string]$Command) {
@@ -87,9 +94,11 @@ $ServicesOff = @'
                 Set-Content -LiteralPath (Join-Path $later $name) -Value $Command -Encoding UTF8 -ErrorAction Stop
                 $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $later 'Trusted-Later.ps1')`""
                 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-                Register-ScheduledTask -TaskName 'cullewie-trusted-later' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Force -ErrorAction Stop | Out-Null
+                # a laptop on battery: a task without these never starts
+                $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+                Register-ScheduledTask -TaskName 'cullewie-trusted-later' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
                 $global:CullewieTrustedLater = $true
-                Write-Host 'TrustedInstaller is not free now (Windows is changing components); this part runs after the restart.' -ForegroundColor DarkGray
+                Write-Host "TrustedInstaller is not free now (Windows is changing components); this part runs after the restart. ($(Get-TrustedState))" -ForegroundColor DarkGray
             }
             catch {
                 Write-Host "TrustedInstaller is not free now, and this part could not be queued for after the restart: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -106,10 +115,12 @@ $ServicesOff = @'
             $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\TrustedInstaller'
             $done = Join-Path $env:ProgramData ('Cullewie\Work\trusted-' + [guid]::NewGuid().ToString('N') + '.done')
             $deadline = (Get-Date).AddMinutes(3)
+            $said = $false
             while ((Get-Service TrustedInstaller).Status -ne 'Stopped') {
                 if (Test-TrustedHeld) { Add-TrustedLater $Command; return }
                 # idle: stop it politely; busy with servicing (TiWorker) or still starting: wait
                 if (-not (Get-Process TiWorker -ErrorAction SilentlyContinue)) { Stop-Service TrustedInstaller -ErrorAction SilentlyContinue }
+                elseif (-not $said) { Write-Host "Waiting for TrustedInstaller: Windows is busy installing components (up to 3 minutes)... ($(Get-TrustedState))" -ForegroundColor DarkGray; $said = $true }
                 if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller stayed busy with Windows servicing.' -ForegroundColor Yellow; Add-TrustedLater $Command; return }
                 Start-Sleep -Seconds 2
             }
@@ -937,7 +948,7 @@ foreach ($m in [regex]::Matches((Get-Content "$env:ProgramData\Cullewie\Work\ser
 }
 if ($notApplied -and $global:CullewieTrustedLater) {
     # only TrustedInstaller can write these; its import is queued and runs after the restart
-    Write-Host "Services: set after the restart (TrustedInstaller was held): $($notApplied -join ', ')" -ForegroundColor DarkGray
+    Write-Host "Services: written at the next startup (TrustedInstaller was held); a start type takes effect from the restart after that: $($notApplied -join ', ')" -ForegroundColor DarkGray
     Set-Content -Path "$env:ProgramData\Cullewie\Work\services-not-applied.txt" -Value $notApplied
 }
 elseif ($notApplied) {

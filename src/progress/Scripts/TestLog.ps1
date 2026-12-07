@@ -46,14 +46,19 @@ function Save-BootEvents([string]$Root = $script:TestLogRoot) {
         $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
         $boot = $os.LastBootUpTime
         $marker = Join-Path $run 'lastboot.txt'
+        # the events since the last save (lastsave.txt): from the previous boot's start they were written twice, and
+        # the end of a safe-mode boot showed under the next normal boot's line
+        $saved = Join-Path $run 'lastsave.txt'
         $since = (Get-Item -LiteralPath $run).CreationTime.AddHours(-1)
         if (Test-Path -LiteralPath $marker) {
             $previous = [datetime]::Parse((Get-Content -LiteralPath $marker -Raw).Trim(), [Globalization.CultureInfo]::InvariantCulture)
             if ([math]::Abs(($previous - $boot).TotalSeconds) -lt 2) { return }   # this boot is already recorded
             $since = $previous
+            if (Test-Path -LiteralPath $saved) { $since = [datetime]::Parse((Get-Content -LiteralPath $saved -Raw).Trim(), [Globalization.CultureInfo]::InvariantCulture) }
         }
+        $now = Get-Date
         $state = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).BootupState
-        $lines = @(('boot {0:yyyy-MM-ddTHH:mm:ss} {1}' -f $boot, $state))
+        $lines = @(('boot {0:yyyy-MM-ddTHH:mm:ss} {1} (events since {2:yyyy-MM-ddTHH:mm:ss}; a line before the boot time belongs to the previous boot)' -f $boot, $state, $since))
         foreach ($log in 'System', 'Application') {
             $events = Get-WinEvent -FilterHashtable @{ LogName = $log; Level = 1, 2, 3; StartTime = $since } -ErrorAction SilentlyContinue
             $lines += @($events | Sort-Object TimeCreated | ForEach-Object { '  {0:yyyy-MM-ddTHH:mm:ss} {1} {2} {3} {4}' -f $_.TimeCreated, $log, $_.Id, $_.ProviderName, (($_.Message -split "`r?`n")[0]) })
@@ -61,6 +66,7 @@ function Save-BootEvents([string]$Root = $script:TestLogRoot) {
         $lines += @(Get-NetworkLines)
         Add-Content -LiteralPath (Join-Path $run 'boots.log') -Value $lines -Encoding UTF8 -ErrorAction Stop
         Set-Content -LiteralPath $marker -Value $boot.ToString('o', [Globalization.CultureInfo]::InvariantCulture) -ErrorAction Stop
+        Set-Content -LiteralPath $saved -Value $now.ToString('o', [Globalization.CultureInfo]::InvariantCulture) -ErrorAction SilentlyContinue
     }
     catch { }
 }

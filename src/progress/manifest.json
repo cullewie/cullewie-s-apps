@@ -103,8 +103,8 @@
                   },
                   {
                       "path":  "Scripts/TestLog.ps1",
-                      "size":  7199,
-                      "sha256":  "8d9e1ec5b98479f01dcfa773524bb4be050f62ae9aa0682b2cd3e95764202d40"
+                      "size":  7886,
+                      "sha256":  "4e31b8e7baf944abc8d4851c89b40f1317726b6bcff08d14787a65b8c0870b59"
                   },
                   {
                       "path":  "Scripts/Windows/Cleanup.ps1",
@@ -113,8 +113,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Defender.ps1",
-                      "size":  15034,
-                      "sha256":  "423e48609e22fd9ae6daff491f8bf458dadf569ca8651e150b8f21414b2ab2ee"
+                      "size":  15600,
+                      "sha256":  "85256f9e50444eb4a688ebf33d79a0524320ecd9ad51d0c56cfa2135ecd7c145"
                   },
                   {
                       "path":  "Scripts/Windows/Power-Plan.ps1",
@@ -123,8 +123,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Services.ps1",
-                      "size":  40616,
-                      "sha256":  "4abf669f6963755e5319d17a3cfb7c9abdcbacc669d8ffd3a0ca52b16dcc1516"
+                      "size":  41806,
+                      "sha256":  "ed75acc86ad258cba6a9121ef8d860a8fb4c9596bc108834f567695c238a834e"
                   },
                   {
                       "path":  "Scripts/Windows/Store-Xbox.ps1",
@@ -143,13 +143,13 @@
                   },
                   {
                       "path":  "Scripts/Windows/Tweaks.ps1",
-                      "size":  93475,
-                      "sha256":  "e8fc7a31d283d455b86fb4813c466931393144fd88697e5a263bb1587dfe06c1"
+                      "size":  94668,
+                      "sha256":  "24489b43021123ffdbc11a1f12a7946cf7c914bca5db811fdb5f81a9dee60fa0"
                   },
                   {
                       "path":  "Scripts/Windows/Vanilla.ps1",
-                      "size":  40066,
-                      "sha256":  "f3d1b9f9650bdf607548e2ff758835d71d39bdcf5fb2035456e30dae5a5a51a6"
+                      "size":  40414,
+                      "sha256":  "3cc1dbf703d88e09d7613b3901fe383a0bb7025208ebabf894f3bf3a2311bc35"
                   },
                   {
                       "path":  "UI.ps1",

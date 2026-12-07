@@ -41,9 +41,12 @@ $DefenderOptimize = @'
             $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\TrustedInstaller'
             $done = Join-Path $env:ProgramData ('Cullewie\Work\trusted-' + [guid]::NewGuid().ToString('N') + '.done')
             $deadline = (Get-Date).AddMinutes(10)
+            $said = $false; $waitFrom = Get-Date
             while ((Get-Service TrustedInstaller).Status -ne 'Stopped') {
                 # idle: stop it politely; busy with servicing (TiWorker) or still starting: wait
                 if (-not (Get-Process TiWorker -ErrorAction SilentlyContinue)) { Stop-Service TrustedInstaller -ErrorAction SilentlyContinue }
+                # the wait was silent before (about 2 minutes in safe mode on a fresh install): said once after 10 s, with the state
+                if (-not $said -and ((Get-Date) - $waitFrom).TotalSeconds -ge 10) { $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue; Write-Host "Waiting for TrustedInstaller (up to 10 minutes)... (TrustedInstaller $($svc.State), start $($svc.StartMode), accepts stop $($svc.AcceptStop))" -ForegroundColor DarkGray; $said = $true }
                 if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller is busy with Windows servicing; this step was skipped.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true; return }
                 Start-Sleep -Seconds 2
             }
