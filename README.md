@@ -32,7 +32,7 @@ Uygulama penceresinde **Bilgisayar** butonu bu bilgisayarı gösterir:
 
 - **Donanım:** Windows, işlemci, bellek, ekran kartı, monitör, sistem diski.
 - **BIOS:** anakart, BIOS sürümü, UEFI, Secure Boot, TPM, sanallaştırma, bellek hızı.
-- **BIOS ayarları:** RAM, FCLK, voltaj, zamanlamalar, PBO, SVM, CSM, Resize BAR. Yalnız ayar yerleri bilinen kartta görünür: şimdilik ROG STRIX X870-A GAMING WIFI, BIOS 2503 ([cs2-bios-settings](https://github.com/cullewie/cs2-bios-settings)).
+- **BIOS ayarları:** RAM, FCLK, voltaj, zamanlamalar, PBO, SVM, CSM, Resize BAR. Yalnız ayar yerleri bilinen kartta görünür: şimdilik ROG STRIX X870-A GAMING WIFI, BIOS 2503 ve 2604 ([cs2-bios-settings](https://github.com/cullewie/cs2-bios-settings)).
 - **Kurulumun ayarları:** güç planı, Timer Resolution, Windows Update, Store, Xbox, Defender, dijital canlılık, saydamlık. Şu anki halleriyle.
 
 Okunamayan değer panelde görünmez. Nedeni kayıtlarla geliştiriciye gider. **Ekran ayarları** butonu da her zaman görünür. Yalnız NVIDIA ekran kartında çalışır.

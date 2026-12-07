@@ -2,7 +2,7 @@
 #   donanım       Windows, işlemci, bellek, ekran kartı, monitör, sistem diski
 #   BIOS          anakart, BIOS sürümü, UEFI, Secure Boot, TPM, sanallaştırma, bellek hızı (WMI; every PC)
 #   BIOS ayarları the settings themselves from UEFI NVRAM (Nvram.ps1), only on a board and BIOS version whose
-#                 offsets are known (ROG STRIX X870-A GAMING WIFI, BIOS 2503: cullewie/cs2-bios-settings)
+#                 offsets are known (ROG STRIX X870-A GAMING WIFI, BIOS 2503 and 2604: cullewie/cs2-bios-settings)
 #   kurulum       what the setup set, as it is now (the same checks as the setup's Sistem page)
 # A value that cannot be read is left out of the panel; the reason goes in "errors", which is written with the rest to
 # C:\ProgramData\Cullewie\Work\pcinfo.json, so it reaches the developer with the logs (Send-Logs.ps1).
@@ -134,7 +134,7 @@ $known = @{
             @('İşlemci', 'Boost Clock Override', 'AOD', 0x00AE, 1, '+MHz'),
             @('İşlemci', 'Curve Optimizer', 'AOD', 0x00B6, 1, @{ 0 = 'Disabled' }),
             @('İşlemci', 'SMT', 'CBS', 0x0035, 1, @{ 1 = 'Auto' }),
-            @('İşlemci', 'Global C-state', 'CBS', 0x0029, 1, @{ 1 = 'Enabled' }),
+            @('İşlemci', 'Global C-state', 'CBS', 0x0029, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
             @('Sistem', 'SVM (sanallaştırma)', 'SETUP', 0x00F1, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
             @('Sistem', 'Launch CSM', 'SETUP', 0x00BF, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
             @('Sistem', 'Above 4G Decoding', 'SETUP', 0x0090, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
@@ -144,6 +144,9 @@ $known = @{
         )
     }
 }
+# BIOS 2604 keeps the 2503 layout: the same variable sizes, and 20 of 21 checked settings read the values set in 2503
+# (checked on the developer's PC; the one other is a setting changed after the update)
+$known['ROG STRIX X870-A GAMING WIFI|2604'] = $known['ROG STRIX X870-A GAMING WIFI|2503']
 $biosSet = $null
 if ($board -and $bios) {
     $key = "$(([string]$board.Product).Trim())|$(([string]$bios.SMBIOSBIOSVersion).Trim())"
@@ -184,6 +187,8 @@ if ($board -and $bios) {
                 groups = @(foreach ($g in $groups.Keys) { [ordered]@{ g = $g; rows = @($groups[$g]) } }) }
         }
     }
+    # no offset table for this board or BIOS version: nothing is shown; the log says which one, so a table can be made
+    else { $errors.Add("bios settings: no offset table for '$key'") }
 }
 
 # ---------- what the setup set ----------
