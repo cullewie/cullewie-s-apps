@@ -2,7 +2,8 @@
 #   donanım       Windows, işlemci, bellek, ekran kartı, monitör, sistem diski
 #   BIOS          anakart, BIOS sürümü, UEFI, Secure Boot, TPM, sanallaştırma, bellek hızı (WMI; every PC)
 #   BIOS ayarları the settings themselves from UEFI NVRAM (Nvram.ps1), only on a board and BIOS version whose
-#                 offsets are known (ROG STRIX X870-A GAMING WIFI, BIOS 2503 and 2604: cullewie/cs2-bios-settings)
+#                 offsets are known (ROG STRIX X870-A GAMING WIFI, BIOS 2503 and 2604: cullewie/cs2-bios-settings;
+#                 PRIME H610M-R D4, BIOS 3801: cullewie/bios-checker)
 #   kurulum       what the setup set, as it is now (the same checks as the setup's Sistem page)
 # A value that cannot be read is left out of the panel; the reason goes in "errors", which is written with the rest to
 # C:\ProgramData\Cullewie\Work\pcinfo.json, so it reaches the developer with the logs (Send-Logs.ps1).
@@ -147,6 +148,52 @@ $known = @{
 # BIOS 2604 keeps the 2503 layout: the same variable sizes, and 20 of 21 checked settings read the values set in 2503
 # (checked on the developer's PC; the one other is a setting changed after the update)
 $known['ROG STRIX X870-A GAMING WIFI|2604'] = $known['ROG STRIX X870-A GAMING WIFI|2503']
+# ASUS PRIME H610M-R D4 (Intel), BIOS 3801: offsets and option names from the BIOS's own IFR (cullewie/bios-checker),
+# checked against a dump of this board's NVRAM
+$known['PRIME H610M-R D4|3801'] = @{
+    Vars = @{
+        SETUP = @{ Name = 'Setup'; Guid = '{EC87D643-EBA4-4BB5-A1E5-3F3E36B20DA9}'; Size = 3364 }
+        CPU = @{ Name = 'CpuSetup'; Guid = '{B08F97FF-E6E8-4193-A997-5E9E9B0ADB32}'; Size = 962 }
+        SA = @{ Name = 'SaSetup'; Guid = '{72C5E28C-7783-43A1-8767-FAD73FCCAFA4}'; Size = 1434 }
+        PCH = @{ Name = 'PchSetup'; Guid = '{4570B7F1-ADE8-4943-8DC3-406472842384}'; Size = 2065 }
+        OCMR = @{ Name = 'VARSTORE_OCMR_SETTINGS_NAME'; Guid = '{A3A3B874-7636-4182-BA1E-F52C584494E3}'; Size = 19953 }
+    }
+    Rows = @(
+        @('Bellek', 'Ai Overclock Tuner', 'OCMR', 0x0000, 1, @{ 0 = 'Auto'; 1 = 'Manual'; 5 = 'XMP I'; 6 = 'XMP II' }),
+        @('Bellek', 'Power Down Mode', 'SA', 0x01A4, 1, @{ 0 = 'No Power Down'; 1 = 'APD'; 6 = 'PPD-DLLoff'; 255 = 'Auto' }),
+        @('İşlemci', 'Hyper-Threading', 'CPU', 0x0006, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'Turbo Mode', 'CPU', 0x0017, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'Intel(R) SpeedStep(tm)', 'CPU', 0x000A, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'Intel(R) Speed Shift Technology', 'CPU', 0x000C, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'CPU C-states', 'CPU', 0x0015, 1, @{ 0 = 'Disabled'; 1 = 'Enabled'; 255 = 'Auto' }),
+        @('İşlemci', 'Enhanced C-states', 'CPU', 0x0016, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'Package C State Limit', 'CPU', 0x004C, 1, @{ 0 = 'C0/C1'; 1 = 'C2'; 2 = 'C3'; 3 = 'C6'; 4 = 'C7'; 5 = 'C7S'; 6 = 'C8'; 7 = 'C9'; 8 = 'C10'; 254 = 'Cpu Default'; 255 = 'Auto' }),
+        @('İşlemci', 'C-State Auto Demotion', 'CPU', 0x003F, 1, @{ 0 = 'Disabled'; 1 = 'C1' }),
+        @('İşlemci', 'C-State Un-demotion', 'CPU', 0x0040, 1, @{ 0 = 'Disabled'; 1 = 'C1' }),
+        @('İşlemci', 'Race To Halt (RTH)', 'CPU', 0x000B, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'Energy Efficient Turbo', 'CPU', 0x01D6, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'Thermal Velocity Boost', 'CPU', 0x02E4, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'Ring Down Bin', 'CPU', 0x01E9, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'Hardware Prefetcher', 'CPU', 0x00C0, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'Adjacent Cache Line Prefetch', 'CPU', 0x00C1, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('İşlemci', 'CFG Lock', 'CPU', 0x0044, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('FACEIT', 'Intel (VMX) Virtualization Technology', 'CPU', 0x00BA, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('FACEIT', 'VT-d', 'SA', 0x007E, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('FACEIT', 'Security Device Support', 'SETUP', 0x0010, 1, @{ 0 = 'Disable'; 1 = 'Enable' }),
+        @('FACEIT', 'Launch CSM', 'SETUP', 0x0CBD, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('Sistem', 'Native ASPM', 'SETUP', 0x0051, 1, @{ 0 = 'Disabled'; 1 = 'Enabled'; 2 = 'Auto' }),
+        @('Sistem', 'DMI Link ASPM Control', 'PCH', 0x0518, 1, @{ 0 = 'Disabled'; 2 = 'L1'; 4 = 'Auto' }),
+        @('Sistem', 'PEG - ASPM', 'SA', 0x037B, 1, @{ 0 = 'Disabled'; 1 = 'L0s'; 2 = 'L1'; 3 = 'L0sL1' }),
+        @('Sistem', 'PCH PCIe ASPM (Root Port 1)', 'PCH', 0x011C, 1, @{ 0 = 'Disabled'; 2 = 'L1'; 4 = 'Auto' }),
+        @('Sistem', 'PCH PCIe L1 Substates (Root Port 1)', 'PCH', 0x02C0, 1, @{ 0 = 'Disabled'; 1 = 'L1.1'; 2 = 'L1.1 & L1.2' }),
+        @('Sistem', 'Above 4G Decoding', 'SETUP', 0x0C90, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('Sistem', 'Re-Size BAR Support', 'SETUP', 0x0C91, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('Sistem', 'Primary Display', 'SA', 0x00B2, 1, @{ 0 = 'CPU Graphics'; 1 = 'PEG Slot'; 2 = 'PCIE'; 3 = 'Auto' }),
+        @('Sistem', 'iGPU Multi-Monitor', 'SA', 0x00B3, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('Sistem', 'Fast Boot', 'SETUP', 0x0002, 1, @{ 0 = 'Disabled'; 1 = 'Enabled' }),
+        @('Sistem', 'ErP Ready', 'SETUP', 0x0D21, 1, @{ 0 = 'Disabled'; 1 = 'Enable(S4+S5)'; 2 = 'Enable(S5)' })
+    )
+}
 $biosSet = $null
 if ($board -and $bios) {
     $key = "$(([string]$board.Product).Trim())|$(([string]$bios.SMBIOSBIOSVersion).Trim())"

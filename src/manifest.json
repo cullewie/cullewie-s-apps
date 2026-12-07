@@ -33,8 +33,8 @@
                   },
                   {
                       "path":  "PcInfo.ps1",
-                      "size":  17420,
-                      "sha256":  "cbf9bf6d41a00be3cdb638774e83394c0ef6a7669ec7c9b6e5ca9ebf8b392bc8"
+                      "size":  21776,
+                      "sha256":  "303ad5bcae3c5e8f8db1ffb90466dba8aa1226784f558419d72c79b87b641b1c"
                   },
                   {
                       "path":  "Notify.ps1",
