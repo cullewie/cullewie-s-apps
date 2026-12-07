@@ -9,7 +9,6 @@
 #   -Resume              the sign-in after an NVIDIA update's safe mode (task cullewie-nvidia): installs the new driver
 # The logs go to the developer by themselves (Send-Logs.ps1, names hidden): while an install runs, every 30 seconds
 # when they changed, and once more at its end; each upload is kept. Not in -Auto: the setup sends them then.
-# Kayıtları gönder sends them at any time; the page shows the upload's id.
 #   -Installer <path>    tests: runs that script in place of Install.ps1
 #   -Nvidia <path>       tests: runs that script in place of Nvidia.ps1
 param([switch]$Auto, [switch]$Demo, [switch]$Resume, [string]$Installer = '', [string]$Nvidia = '', [string]$Folder = '')
@@ -107,28 +106,22 @@ $script:SendTimer = New-Object Windows.Threading.DispatcherTimer
 $script:SendTimer.Interval = [TimeSpan]::FromMilliseconds(500)
 $script:SendTimer.Add_Tick({
     if (-not $script:Sender.Process.HasExited) { return }
-    $r = (Read-Out $script:Sender.Out).Trim()
     Remove-Item -LiteralPath $script:Sender.Out -Force -ErrorAction SilentlyContinue
-    # only Kayıtları gönder shows the answer; the live uploads go quietly
-    if ($script:Sender.Manual) {
-        if ($r -match '^ok (\S+)') { Send-Page @{ type = 'logs'; ok = $true; id = $Matches[1] } }
-        else { Send-Page @{ type = 'logs'; ok = $false; error = ($r -replace '^fail ', '') } }
-    }
     $script:Sender = $null
     if ($script:SendNext) { $n = $script:SendNext; $script:SendNext = $null; Start-SendLogs @n } else { $script:SendTimer.Stop() }
 })
-# -Manual: Kayıtları gönder (one upload of its own); else the install's live upload (-IfChanged: only new logs)
-function Start-SendLogs([switch]$Manual, [switch]$IfChanged) {
+# the install's live upload (-IfChanged: only when the logs changed)
+function Start-SendLogs([switch]$IfChanged) {
     if ($Demo) { return }
-    # one upload at a time: the next one waits for it (a manual one always, a live one only at the install's end)
-    if ($script:Sender) { if ($Manual -or -not $IfChanged) { $script:SendNext = @{ Manual = $Manual; IfChanged = $IfChanged } }; return }
+    # one upload at a time: the install's last one waits for the one still running
+    if ($script:Sender) { if (-not $IfChanged) { $script:SendNext = @{ IfChanged = $false } }; return }
     $send = Join-Path $PSScriptRoot 'Send-Logs.ps1'
-    if (-not (Test-Path -LiteralPath $send)) { if ($Manual) { Send-Page @{ type = 'logs'; ok = $false; error = 'Send-Logs.ps1 yok' } }; return }
+    if (-not (Test-Path -LiteralPath $send)) { return }
     $out = Join-Path $env:TEMP ('cullewie-send-' + [guid]::NewGuid().ToString('N') + '.txt')
-    $a = @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$send`"", '-Kind', 'apps', '-ResultPath', "`"$out`"")
-    if (-not $Manual) { $a += @('-Auto', '-Session', $script:LiveSession); if ($IfChanged) { $a += '-IfChanged' } }
+    $a = @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$send`"", '-Kind', 'apps', '-ResultPath', "`"$out`"", '-Auto', '-Session', $script:LiveSession)
+    if ($IfChanged) { $a += '-IfChanged' }
     $p = Start-Process -FilePath $ps -ArgumentList $a -WindowStyle Hidden -PassThru
-    $script:Sender = @{ Process = $p; Out = $out; Manual = [bool]$Manual }
+    $script:Sender = @{ Process = $p; Out = $out }
     $script:LiveAt = Get-Date
     $script:SendTimer.Start()
 }
@@ -245,7 +238,6 @@ $wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
                 'display' { if ($script:DisplayPage) { Start-Process -FilePath $ps -ArgumentList @('-NoLogo', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$($script:DisplayPage)`"", '-Display') -WindowStyle Hidden } }
                 'check' { if (-not $script:Checker -or $script:Checker.Process.HasExited) { $script:Checker = Start-Installer '-Check'; $script:CheckTimer.Start() } }
                 'install' { if (-not $Demo) { Start-Install @($msg.names) } }
-                'logs' { Start-SendLogs -Manual }
                 'close' { $win.Close() }
                 'min' { $win.WindowState = 'Minimized' }
                 'drag' { try { $win.DragMove() } catch { } }

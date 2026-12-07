@@ -1,7 +1,7 @@
 // The apps window (Apps.ps1) hosts this page in WebView2. The page is the design preview itself, opened on its apps
 // screen; this file swaps its made-up apps for this PC's (Install.ps1 -List) and follows the real install: Apps.ps1
 // runs Install.ps1 and sends each app's state as Install.ps1 prints it.
-// Messages from Apps.ps1: init, checked, app, done, logs. Without WebView2 (the preview in a browser) nothing here runs.
+// Messages from Apps.ps1: init, checked, app, done. Without WebView2 (the preview in a browser) nothing here runs.
 (() => {
   const wv = window.chrome && window.chrome.webview;
   if (!wv) return;
@@ -75,9 +75,7 @@
     $('aptitle').textContent = 'Uygulamaların';
     $('apsub').textContent = 'Hepsi üreticinin sunucusundan iner; imzası tutmayan dosya çalıştırılmaz.';
     // Ekran ayarları (NVIDIA only): the setup's display screen in its own window (Apps.ps1 starts Web.ps1 -Display)
-    // Kayıtları gönder: this PC's cullewie logs to the developer (Send-Logs.ps1); the answer comes as a logs message
-    $('apright').innerHTML = (R.demo ? '' : '<div class="rimbox go sm"><button class="inner" id="aplogs">Kayıtları gönder</button><div class="rimbg edge"></div></div>') + (R.display ? '<div class="rimbox go sm"><button class="inner" id="apdisp">Ekran ayarları</button><div class="rimbg edge"></div></div>' : '') + '<div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div>';
-    if (!R.demo) $('aplogs').onclick = () => { const b = $('aplogs'); b.disabled = true; b.title = ''; b.textContent = 'Gönderiliyor…'; post({ cmd: 'logs' }); };
+    $('apright').innerHTML = (R.display ? '<div class="rimbox go sm"><button class="inner" id="apdisp">Ekran ayarları</button><div class="rimbg edge"></div></div>' : '') + '<div class="rimbox go sm"><button class="inner" id="apcheck">Güncellemeleri denetle</button><div class="rimbg edge"></div></div>';
     $('apcheck').onclick = () => { $('apcheck').textContent = 'Denetleniyor…'; $('apcheck').disabled = true; post({ cmd: 'check' }); };
     if (R.display) $('apdisp').onclick = () => {
       const d = $('apdisp'); d.disabled = true; d.textContent = 'Açılıyor…'; post({ cmd: 'display' });
@@ -155,12 +153,6 @@
       r.st = m.st; r.detail = m.detail || '';
       if (m.st === 'ok') { r.same = m.same; if (m.detail) a.have = m.detail; }
       paint();
-    },
-    logs(m) {
-      const b = $('aplogs'); if (!b) return;
-      b.textContent = m.ok ? 'Gönderildi' : 'Gönderilemedi';
-      b.title = m.ok ? `Kayıt: ${m.id}` : (m.error || '');
-      setTimeout(() => { b.textContent = 'Kayıtları gönder'; b.disabled = false; }, 6000);
     },
     done(m) { R.run.forEach((n) => { if (apRun[n] && !['ok', 'fail', 'reboot'].includes(apRun[n].st)) { apRun[n].st = 'fail'; apRun[n].detail = 'Kurulum yarıda kaldı.'; } }); finish(m); }
   };

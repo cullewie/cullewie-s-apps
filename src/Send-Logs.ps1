@@ -13,7 +13,7 @@
 #                         summary and CBS.log are not compared: they change all the time)
 #   -ResultPath <file>    also gets "ok <id>", "same" or "fail <message>"
 #   -Auto                 an automatic upload: skipped when C:\ProgramData\Cullewie\no-upload exists
-# Run by hand (as administrator): & "$env:ProgramData\Cullewie\Apps\Send-Logs.ps1"
+# Run by hand (as administrator): & "$env:ProgramData\Cullewie\Apps\Send-Logs.ps1" (one upload of its own)
 param([ValidateSet('apps', 'progress')][string]$Kind = 'apps', [string]$Version = '', [string]$Session = '', [switch]$IfChanged,
       [string]$ResultPath = '', [switch]$Auto)
 
@@ -33,7 +33,8 @@ try {
     # names shorter than 3 letters are left alone (they would hit ordinary words); longer ones are matched as whole
     # words, case-insensitive from 5 letters on (the computer name shows up in upper and lower case)
     $skip = @('Public', 'Default', 'Default User', 'All Users', 'defaultuser0', 'Administrator', 'Guest', 'DefaultAccount',
-        'WDAGUtilityAccount', 'SYSTEM', 'WORKGROUP', 'NT AUTHORITY', 'LOCAL SERVICE', 'NETWORK SERVICE')
+        'WDAGUtilityAccount', 'SYSTEM', 'WORKGROUP', 'NT AUTHORITY', 'LOCAL SERVICE', 'NETWORK SERVICE',
+        'cullewie')   # the tool's own name (task and folder names) stays readable even when an account has it
     $names = @{}
     function Add-Name([string]$Name, [string]$As) {
         $n = ([string]$Name).Trim()
@@ -148,7 +149,8 @@ try {
             $text = Hide-Private $it.Text
             $keep = [int](512KB / $div); if ($it.Name -eq 'windows/CBS.log') { $keep = [int](1MB / $div) }
             if ($div -gt 1 -and $text.Length -gt $keep) { $text = "[... shortened ...]`r`n" + $text.Substring($text.Length - $keep) }
-            $w = New-Object IO.StreamWriter ($zip.CreateEntry($it.Name, [IO.Compression.CompressionLevel]::Optimal).Open()), $utf8
+            # file names too: appearance-backup-<SID>.json
+            $w = New-Object IO.StreamWriter ($zip.CreateEntry(((Hide-Private $it.Name) -replace '[<>]', '_'), [IO.Compression.CompressionLevel]::Optimal).Open()), $utf8
             $w.Write($text); $w.Dispose()
         }
         $zip.Dispose()

@@ -30,11 +30,11 @@ Bu komut Windows kurulumunu başlatmaz. Uygulama penceresini ve Başlat menüsü
 
 Kurulum ve uygulama kurulumu çalışırken kayıtlar geliştiriciye otomatik gönderilir. Amaç hataları bulup düzeltmektir.
 
-- **Ne zaman:** kurulumda her yeni adımda, kayıtlar değiştikçe en az dakikada bir ve özet ekranında. Uygulama penceresinde kurulum boyunca 30 saniyede bir ve kurulum sonunda. **Kayıtları gönder** butonu istendiği an gönderir.
+- **Ne zaman:** kurulumda her yeni adımda, kayıtlar değiştikçe en az dakikada bir ve özet ekranında. Uygulama penceresinde kurulum boyunca 30 saniyede bir ve kurulum sonunda.
 - **Ne gider:** son iki kurulumun kayıtları (`C:\ProgramData\Cullewie\Logs`), çalışma kayıtları (`Cullewie\Work`), uygulama kurulum kayıtları, kısa bir sistem özeti (Windows sürümü, işlemci, ekran kartı, bellek, disk, Windows bileşen hizmetinin durumu) ve `CBS.log` dosyasının sonu.
 - **Gizlenen:** kullanıcı adları, ad soyad, bilgisayar adı, hesap SID'leri ve e-posta adresleri, göndermeden önce `<user>`, `<pc>`, `<sid>` ve `<email>` ile değiştirilir.
 - **Saklama:** her gönderim ayrı saklanır ve 180 gün sonra silinir. Kayıtları yalnız geliştirici okuyabilir.
-- **Kapatmak için:** `C:\ProgramData\Cullewie\no-upload` adında boş bir dosya oluştur. Otomatik gönderim durur; buton çalışmaya devam eder.
+- **Kapatmak için:** `C:\ProgramData\Cullewie\no-upload` adında boş bir dosya oluştur. Gönderim durur.
 
 ## NVIDIA sürücüsü güncellemesi
 
