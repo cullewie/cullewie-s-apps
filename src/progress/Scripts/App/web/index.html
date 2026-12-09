@@ -448,7 +448,7 @@ body.onwelcome .stepper { visibility: hidden; }
 .wicon { width: 132px; height: 132px; flex: none; filter: drop-shadow(0 18px 36px rgba(0,0,0,.5)); }
 .wicon svg { width: 100%; height: 100%; display: block; }
 .wtitle { font-family: "Segoe UI Variable Display", "Segoe UI"; font-weight: 700; font-size: 32px; margin-top: 26px; letter-spacing: -.01em; }
-.wsub { color: var(--mut); font-size: 14.5px; margin-top: 8px; max-width: 470px; line-height: 1.5; }
+.wsub { color: var(--mut); font-size: 14.5px; margin-top: 8px; max-width: 470px; line-height: 1.5; white-space: pre-line; text-wrap: balance; }   /* one sentence per line, each centred */
 .wfeat { display: flex; gap: 10px; margin-top: 26px; }
 .wfeat.rows { flex-direction: column; gap: 0; margin-top: 22px; width: 100%; max-width: 420px; border-top: 1px solid var(--line); }
 .wfeat.rows div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font-size: 13px; color: #e6e6e6; }
@@ -570,7 +570,8 @@ body.app .title .wc span { cursor: pointer; padding: 4px 6px; }</style>
     <div class="wpage">
       <div class="wicon" id="wicon"></div>
       <div class="wtitle">cullewie's apps</div>
-      <div class="wsub" id="wsub">Gerekli uygulamaları kurar, ekran kartı sürücüsünü yeniler. Oyun için güç ve sistem ayarlarını düzenler.</div>
+      <div class="wsub" id="wsub">Gerekli uygulamaları kurar, ekran kartı sürücüsünü yeniler.
+Oyun için güç ve sistem ayarlarını düzenler.</div>
       <div class="wfeat" id="wfeat"><div>Düşük gecikme</div><div>Temiz sürücü</div><div>Gereksizler kapalı</div></div>
       <div class="rimbox go" id="wgo"><div class="rimbg glow"></div><div class="inner">Başla</div><div class="rimbg edge"></div></div>
     </div>
@@ -782,9 +783,9 @@ function setSlider(v) {
 }
 const WELS = [
   ['mevcut', 'Mevcut (etiketli)', "Windows'u oyun için hazırlar. Bir mod seçersin; güncellemeler, sürücü ve ayarlar kendiliğinden kurulur.", 'chips', ['Düşük gecikme', 'Temiz sürücü', 'Gereksizler kapalı']],
-  ['a', 'A · Sade, etiketsiz', "Gerekli uygulamaları kurar, ekran kartı sürücüsünü yeniler. Oyun için güç ve sistem ayarlarını düzenler.", 'none', []],
+  ['a', 'A · Sade, etiketsiz', "Gerekli uygulamaları kurar, ekran kartı sürücüsünü yeniler.\nOyun için güç ve sistem ayarlarını düzenler.", 'none', []],
   ['gpt', 'ChatGPT son öneri', 'Eski ekran kartı sürücüsü güvenli modda kaldırılır; ekran kısa süreliğine kararabilir. Güncellemeler ve güncel sürücü kurulur, güç, ekran ve Windows ayarları seçtiğin moda göre düzenlenir.', 'none', []],
-  ['isim', 'A · İsim etiketleri', "Gerekli uygulamaları kurar, ekran kartı sürücüsünü yeniler. Oyun için güç ve sistem ayarlarını düzenler.", 'chips', ['Güncellemeler', 'Ekran kartı sürücüsü', 'Windows ayarları']],
+  ['isim', 'A · İsim etiketleri', "Gerekli uygulamaları kurar, ekran kartı sürücüsünü yeniler.\nOyun için güç ve sistem ayarlarını düzenler.", 'chips', ['Güncellemeler', 'Ekran kartı sürücüsü', 'Windows ayarları']],
   ['satir', 'A · Üç satır', "Windows'u oyun için hazırlar. Seçtiğin moda göre her şeyi kendisi kurar ve devam eder.", 'rows', [['Güncellemeler', 'Windows ve ekran kartı sürücüsü'], ['Performans', 'Güç planı ve zamanlayıcı'], ['Windows düzeni', 'Özellikler ve hizmetler']]]
 ];
 function setWelcome(key) {
