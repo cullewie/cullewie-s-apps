@@ -443,6 +443,13 @@ foreach ($gpu in Get-PnpDevice -Class Display -ErrorAction SilentlyContinue) {
 Get-ChildItem "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}" -ErrorAction SilentlyContinue |
     Where-Object { $_.PSChildName -match '^\d{4}$' } |
     ForEach-Object { Set-Reg -Path $_.PSPath -Name "RMHdcpKeyglobZero" -Value 1 }
+# ASUS AURA LED controller off (USB, ASUS vendor id 0B05). Matched by the vendor id and the name together, so no
+# other USB device is touched; one already disabled is left as it is.
+$aura = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USB\VID_0B05&*' -and $_.FriendlyName -like '*AURA LED Controller*' -and $_.Status -ne 'Error' })
+foreach ($d in $aura) {
+    Write-Host "ASUS AURA LED controller off: $($d.InstanceId -replace '\\[^\\]*$', '')"
+    try { Disable-PnpDevice -InstanceId $d.InstanceId -Confirm:$false -ErrorAction Stop } catch { Write-Host "  could not be disabled: $($_.Exception.Message)" }
+}
 
 
 Write-Host "Memory compression off"
