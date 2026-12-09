@@ -93,8 +93,8 @@
                   },
                   {
                       "path":  "Scripts/GPU/NVIDIA/Settings.ps1",
-                      "size":  29694,
-                      "sha256":  "54c9aa8f4bbfba5648e222a048972701a6c2b5b1747a6beb594f09033a7631ed"
+                      "size":  32226,
+                      "sha256":  "14764d317147979225314f9c6c8435a78d4b931f3d52a2d9e95dbc72a9af840c"
                   },
                   {
                       "path":  "Scripts/GPU/Refresh-Rate.ps1",
@@ -143,8 +143,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Tweaks.ps1",
-                      "size":  95330,
-                      "sha256":  "2085eed42ef9f3a9d26d008590570f252d7fb4e322f0d8301eaa085fdc23e1a7"
+                      "size":  95478,
+                      "sha256":  "7a9a60fe9c39c81d9441f18aabd9e96f2a51e44accf01438289519c1ae5a6ba2"
                   },
                   {
                       "path":  "Scripts/Windows/Vanilla.ps1",

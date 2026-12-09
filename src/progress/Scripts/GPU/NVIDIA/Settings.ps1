@@ -615,6 +615,10 @@ $importArgs = "-silentImport -silent `"$env:ProgramData\Cullewie\Work\inspector.
 # crashes; then import at the next sign-in instead (HKLM RunOnce runs elevated)
 $gpu = Get-CimInstance Win32_PnPEntity -Filter "PNPDeviceID LIKE 'PCI\\VEN_10DE%'" | Where-Object { @($_.CompatibleID) -match '^PCI\\CC_03' } | Select-Object -First 1
 $driverReady = $gpu -and $gpu.ConfigManagerErrorCode -eq 0 -and $gpu.Name -match 'NVIDIA|GeForce|Quadro|RTX|GTX|TITAN' -and (Test-Path "$env:SystemRoot\System32\nvapi64.dll")
+# every setting the import writes, one line each: what the setup asks the driver for
+$wanted = @(foreach ($p in ([xml]$nipfile).ArrayOfProfile.Profile) { foreach ($s in @($p.Settings.ProfileSetting)) {
+    [pscustomobject]@{ Profile = [string]$p.ProfileName; Name = [string]$s.SettingNameInfo; Id = [string]$s.SettingID; Value = [string]$s.SettingValue } } })
+foreach ($w in $wanted) { Write-Host "  $($w.Profile) / $($w.Name) ($($w.Id)) = $($w.Value)" }
 if (-not $driverReady) {
     Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'CullewieNvidiaProfile' -Value "`"$inspector`" $importArgs"
     Write-Host 'NVIDIA driver is not loaded yet (restart pending): the profile is imported at the next sign-in.' -ForegroundColor Yellow
@@ -623,7 +627,31 @@ else {
     Write-Host "Importing profiles: $((([xml]$nipfile).ArrayOfProfile.Profile | ForEach-Object { "$($_.ProfileName) $(@($_.Settings.ProfileSetting).Count)" }) -join ', ') settings"
     $import = Start-Process -Wait -PassThru $inspector -ArgumentList $importArgs
     if ($import.ExitCode -ne 0) { Write-Host "Profile Inspector exit code $($import.ExitCode): open it and check the Base Profile and Counter-strike 2." -ForegroundColor Yellow }
-    else { Write-Host 'NVIDIA profiles: imported.' -ForegroundColor Green }
+    else {
+        Write-Host 'NVIDIA profiles: imported.' -ForegroundColor Green
+        # read back: Profile Inspector -exportCustomized writes every customized profile to CustomProfiles_<time>.nip
+        # next to the program and exits; each wanted setting is compared with what the driver now holds
+        try {
+            $dir = Split-Path $inspector; $t0 = (Get-Date).AddSeconds(-2)
+            $exp = Start-Process $inspector -ArgumentList '-exportCustomized' -WorkingDirectory $dir -PassThru
+            if (-not $exp.WaitForExit(60000)) { try { $exp.Kill() } catch { }; throw 'the export did not finish in 60 s' }
+            $file = Get-ChildItem -LiteralPath $dir -Filter 'CustomProfiles_*.nip' | Where-Object { $_.LastWriteTime -ge $t0 } | Sort-Object LastWriteTime | Select-Object -Last 1
+            if (-not $file) { throw 'no export file was written' }
+            $after = "$env:ProgramData\Cullewie\Work\nvidia-profiles-after.nip"
+            Copy-Item -LiteralPath $file.FullName -Destination $after -Force; Remove-Item -LiteralPath $file.FullName -Force
+            $have = @{}
+            foreach ($p in ([xml](Get-Content -LiteralPath $after -Raw)).ArrayOfProfile.Profile) { foreach ($s in @($p.Settings.ProfileSetting)) { $have["$($p.ProfileName)|$($s.SettingID)"] = [string]$s.SettingValue } }
+            $same = 0; $missing = 0; $diff = 0
+            foreach ($w in $wanted) {
+                $k = "$($w.Profile)|$($w.Id)"
+                if (-not $have.ContainsKey($k)) { $missing++; Write-Host "  not in the export: $($w.Profile) / $($w.Name) ($($w.Id)), wanted $($w.Value)" -ForegroundColor Yellow }
+                elseif ($have[$k] -ne $w.Value) { $diff++; Write-Host "  differs: $($w.Profile) / $($w.Name) ($($w.Id)), wanted $($w.Value), driver $($have[$k])" -ForegroundColor Yellow }
+                else { $same++ }
+            }
+            Write-Host "Read back from the driver: $same of $($wanted.Count) match, $diff differ, $missing not in the export"
+        }
+        catch { Write-Host "Read back from the driver: skipped ($($_.Exception.Message))" -ForegroundColor Yellow }
+    }
 }
 
 # P0 state: the GPU always stays at its highest performance state (max boost clock)
