@@ -3,13 +3,13 @@
     "files":  [
                   {
                       "path":  "Install.ps1",
-                      "size":  18168,
-                      "sha256":  "fadbef6375a476b415b16926866226f07c11dd51896874c53edc9d8c1a3aff8a"
+                      "size":  17111,
+                      "sha256":  "7fc0b6455c9638f6191c6035948696fbf63b0aa8b48de3d824b74846030a8c1b"
                   },
                   {
                       "path":  "Apps.ps1",
-                      "size":  19232,
-                      "sha256":  "409e1107ffb8c9a33624651153cdd50bd98171a793868219e8993fdc7e826ca9"
+                      "size":  19231,
+                      "sha256":  "fab11a231671d72aeff92632f2c0787197a54c62b61eceb2c5ecc356914b6b7c"
                   },
                   {
                       "path":  "Nvidia.ps1",
@@ -43,13 +43,13 @@
                   },
                   {
                       "path":  "web/index.html",
-                      "size":  180871,
-                      "sha256":  "7f5ec7b5357ef28d2eddaf8e08e3feee0cf1aec50789e1acb8064cfcf6f84c37"
+                      "size":  179572,
+                      "sha256":  "3b63eb977ae858140b05b29bcf051180ca7b63eed3b171c904185f1f26a2ee90"
                   },
                   {
                       "path":  "web/bridge.js",
-                      "size":  18961,
-                      "sha256":  "38aa1571735f0ee84cb39ed5b62ea56907abdc68a3cf056c24a8b38ac9d19f19"
+                      "size":  18957,
+                      "sha256":  "2246a4c72022b0497760f0bd20b1e7e4cabe6c0eb843f4aa5dad453553f26136"
                   },
                   {
                       "path":  "web/notify.html",

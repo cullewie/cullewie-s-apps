@@ -177,7 +177,7 @@ function Read-InstallLines {
         }
         elseif ($l -match '^(.+) indiriliyor\.\.\.$') { Send-Page @{ type = 'app'; name = $Matches[1]; st = 'dl' } }
         elseif ($l -match '^(.+) kuruluyor\.\.\.$') { Send-Page @{ type = 'app'; name = $Matches[1]; st = 'in' } }
-        elseif ($l -match 'Chipset sürücüsü için') { $script:Restart = $true; $script:Why = 'chipset' }
+        elseif ($l -match 'Kurulumu tamamlamak için') { $script:Restart = $true; $script:Why = 'install' }
         elseif ($l -eq '##reboot') { $script:Reboot = $true; Send-Page @{ type = 'app'; name = $NvName; st = 'reboot' } }
         elseif ($l -eq '##restart') { $script:Restart = $true; $script:Why = 'nvidia' }
         elseif ($l -match '^##note\t(.+)$') { Send-Page @{ type = 'note'; text = $Matches[1] } }

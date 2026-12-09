@@ -189,7 +189,7 @@
     if (okCount) parts.push(`${okCount} uygulama kuruldu ya da güncellendi.`);
     if (fails.length) parts.push(`Kurulamayan: ${fails.join(', ')}.`);
     if (m.reboot) parts.push('NVIDIA sürücüsü indirildi. Bilgisayar birazdan güvenli modda yeniden başlayacak, eski sürücü orada kaldırılacak. Oturum açınca yeni sürücü kendiliğinden kurulur.');
-    else if (m.restart) parts.push(m.why === 'nvidia' ? 'Sürücünün yüklenmesi için bilgisayarı yeniden başlat. Ekran ayarların açılışta yeniden yazılır.' : 'Yonga seti sürücüsü için bilgisayarı yeniden başlat.');
+    else if (m.restart) parts.push(m.why === 'nvidia' ? 'Sürücünün yüklenmesi için bilgisayarı yeniden başlat. Ekran ayarların açılışta yeniden yazılır.' : 'Kurulumu tamamlamak için bilgisayarı yeniden başlat.');
     else parts.push('Bilgisayarı yeniden başlatman gerekmiyor.');
     if (R.note) parts.push(R.note);
     $('apsub').textContent = parts.join(' ');

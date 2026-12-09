@@ -41,13 +41,6 @@ function Get-DduVersion([string]$Html) {
 }
 function Get-DduUrl([string]$Version) { 'https://download.wagnardsoft.com/DDU/DDU%20v' + $Version + '_setup.exe' }
 
-# newest AMD Chipset Software on AMD's chipset page
-function Get-ChipsetUrl([string]$Html) {
-    $best = [regex]::Matches([string]$Html, 'https://drivers\.amd\.com/drivers/amd_chipset_software_(\d+(?:\.\d+)+)\.exe') |
-        Sort-Object { [version]$_.Groups[1].Value } -Descending | Select-Object -First 1
-    if ($best) { $best.Value } else { $null }
-}
-
 # true when $Want is newer than $Have (nothing installed counts as older)
 function Test-Newer([string]$Have, [string]$Want) {
     if (-not $Have) { return $true }
@@ -137,17 +130,14 @@ $Apps = @(
     @{ Name = 'Spotify'; Detect = 'Spotify'; Exe = "$env:APPDATA\Spotify\Spotify.exe"; Signer = 'Spotify AB'; Url = 'https://download.scdn.co/SpotifyFullSetupX64.exe'; File = 'spotify.exe'; Args = '/silent'; AsUser = $true }
     @{ Name = 'FACEIT AC'; Detect = 'FACEIT Anti-Cheat'; Signer = 'ESL FACEIT Group Ltd.'; Url = 'https://anticheat-client.faceit-cdn.net/FACEITInstaller_64.exe'; File = 'faceit.exe'; Args = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS="!client"' }
     @{ Name = 'DDU'; Detect = 'Display Driver Uninstaller'; Exe = "$env:ProgramFiles\Display Driver Uninstaller\Display Driver Uninstaller.exe"; Signer = 'Wagnardsoft'; File = 'ddu.exe'; Args = '/S'; Update = $true; Resolve = { $page = Get-DduPage (Get-Page 'https://www.wagnardsoft.com/display-driver-uninstaller-ddu'); if ($page) { $v = Get-DduVersion (Get-Page $page); if ($v) { @{ Url = (Get-DduUrl $v); Version = $v } } } } }
-    @{ Name = 'AMD chipset'; Detect = 'AMD Chipset Software'; Signer = 'Advanced Micro Devices'; File = 'chipset.exe'; Args = '/S'; RestartCodes = @(2); Update = $true; AmdOnly = $true; Headers = @{ Referer = 'https://www.amd.com/' }; Resolve = { $u = Get-ChipsetUrl (Get-Page 'https://www.amd.com/en/support/downloads/drivers.html/chipsets/am5/x870.html'); if ($u) { @{ Url = $u; Version = [regex]::Match($u, '_(\d+(?:\.\d+)+)\.exe$').Groups[1].Value } } } }
 )
 
 # ---------- main
-$isAmd = (Get-CimInstance Win32_Processor | Select-Object -First 1).Manufacturer -eq 'AuthenticAMD'
 $markerTs = Join-Path $Root 'teamspeak.txt'   # every TeamSpeak 6 beta reports 6.0.0, so the installed beta is kept here
 
 # the list for the apps window: one JSON array on one line, nothing installed
 if ($List -or $Check) {
     $rows = foreach ($app in $Apps) {
-        if ($app.AmdOnly -and -not $isAmd) { continue }
         $have = Get-InstalledVersion $app.Detect $app.Exe
         if ($have -and $app.Name -eq 'TeamSpeak' -and (Test-Path -LiteralPath $markerTs)) { $have = (Get-Content -LiteralPath $markerTs -Raw).Trim() }
         $row = [ordered]@{ Name = $app.Name; Installed = $have; Updates = [bool]$app.Update; Signer = $app.Signer; Newest = $null; Newer = $false; Error = $null }
@@ -190,7 +180,6 @@ foreach ($s in @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue)) {
 foreach ($app in $Apps) {
     $name = $app.Name
     try {
-        if ($app.AmdOnly -and -not $isAmd) { continue }
         if ($Only.Count -and $Only -notcontains $name) { continue }
         $have = Get-InstalledVersion $app.Detect $app.Exe
         # registered but its program file is gone (an uninstall that left Windows Installer's record): an MSI install
@@ -233,7 +222,7 @@ foreach ($app in $Apps) {
         for ($i = 0; $i -lt 15 -and -not $now; $i++) { $now = Get-InstalledVersion $app.Detect $app.Exe; if (-not $now) { Start-Sleep -Seconds 2 } }
         if (-not $now) { throw 'Kurulum bitti ama program Windows''ta görünmüyor.' }
         if ($name -eq 'TeamSpeak') { Set-Content -Path $markerTs -Value $want }
-        if ($name -eq 'AMD chipset' -or $code -in $restartCodes) { $restart = $true }
+        if ($code -in $restartCodes) { $restart = $true }
         Add-Result $name $(if ($have) { 'güncellendi' } else { 'kuruldu' }) $(if ($want) { $want } else { $now })
     }
     catch { Add-Result $name 'HATA' $_.Exception.Message }
@@ -257,7 +246,7 @@ foreach ($r in $results) {
     $color = switch ($r.Result) { 'HATA' { 'Red' } 'zaten vardı' { 'Gray' } default { 'Green' } }
     Write-Host ('{0,-12} {1,-12} {2}' -f $r.Name, $r.Result, $r.Detail) -ForegroundColor $color
 }
-if ($restart) { Write-Host "`nChipset sürücüsü için bilgisayarı yeniden başlat." -ForegroundColor Yellow }
+if ($restart) { Write-Host "`nKurulumu tamamlamak için bilgisayarı yeniden başlat." -ForegroundColor Yellow }
 Stop-Transcript | Out-Null
 if ($results | Where-Object Result -eq 'HATA') { exit 1 }
 exit 0

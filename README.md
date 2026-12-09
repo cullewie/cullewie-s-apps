@@ -51,7 +51,6 @@ Yeni NVIDIA sürücüsü çıkınca sağ altta bir bildirim açılır. **Aç** u
 - Spotify
 - FACEIT Anti-Cheat
 - DDU
-- AMD Chipset Software, yalnızca AMD işlemcide
 
 Hepsi üreticinin kendi sunucusundan iner ve dijital imzası kontrol edilir. Zaten güncel olanlar yeniden kurulmaz.
 
