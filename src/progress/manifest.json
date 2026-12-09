@@ -38,8 +38,8 @@
                   },
                   {
                       "path":  "Scripts/App/web/bridge.js",
-                      "size":  11564,
-                      "sha256":  "3adce415d798ea37749eee62249d19d32bccc1e1fe8dfe667a70561810537742"
+                      "size":  11737,
+                      "sha256":  "e32bb96da9cc4bf5acc0e0ecce04f7e849e7222ad756bf22e03253216f0f132f"
                   },
                   {
                       "path":  "Scripts/App/web/cullewie.ico",
@@ -48,8 +48,8 @@
                   },
                   {
                       "path":  "Scripts/App/web/index.html",
-                      "size":  186153,
-                      "sha256":  "57e271b4b7da699add53bdd42d44429306b23422bdeea9ad9615b6dba4282e7f"
+                      "size":  190236,
+                      "sha256":  "42f83407261744e5c9e90a924d262b1d4debb2e212482110f815ed2262be4082"
                   },
                   {
                       "path":  "Scripts/App/WebView2/Microsoft.Web.WebView2.Core.dll",
@@ -68,8 +68,8 @@
                   },
                   {
                       "path":  "Scripts/GPU/AMD/Driver.ps1",
-                      "size":  9564,
-                      "sha256":  "cf95c8b614b4c79d76b0e982c08e17e4f919e43865bd532bd1f439056cee6a35"
+                      "size":  9646,
+                      "sha256":  "0dc20ef9b2c82c7510e5811f307fd0d8a44082192e8e461fe2de3166f309669e"
                   },
                   {
                       "path":  "Scripts/GPU/AMD/Settings.ps1",
@@ -88,8 +88,8 @@
                   },
                   {
                       "path":  "Scripts/GPU/NVIDIA/Driver.ps1",
-                      "size":  22303,
-                      "sha256":  "2bbf62d2c37ab1dc96c9c7b9b77ebef719db84702243e84c050939cb45e55c21"
+                      "size":  22501,
+                      "sha256":  "a6c263e7c223e085f93041ee4853989d4176998bbea0d6b2bae7d3946271ba67"
                   },
                   {
                       "path":  "Scripts/GPU/NVIDIA/Settings.ps1",

@@ -29,6 +29,7 @@ function Get-AmdPackageLetter {
             if ($inVendor -and $line -match "^\t$dev  (.+?)\s*$") {
                 $name = $Matches[1]
                 Write-Host "AMD GPU: $name"
+                Write-Host "PCI: $(($g.PNPDeviceID -split '\\')[0..1] -join '\')"
                 if ($name -match '\bPro\b|Instinct|FirePro') { break }
                 if ($name -match '^Navi [12]\d') { return 'a' }
                 if ($name -match '^Navi [34]\d') { return 'b' }

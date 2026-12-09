@@ -14,7 +14,7 @@ window.FAI = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#e05a4f
   const css = document.createElement('style');
   css.textContent = `
     body.app .rimbox.flash .rimbg { animation: spin 4.8s linear infinite, okflash2 1.95s ease-in-out; }
-    @keyframes okflash2 { 0%, 100% { filter: none; } 15%, 83% { filter: hue-rotate(var(--okrot, 95deg)) saturate(1.25) brightness(1.2); } }
+    @keyframes okflash2 { 0%, 100% { filter: none; } 15.385%, 84.615% { filter: hue-rotate(var(--okrot, 95deg)) saturate(1.25) brightness(1.2); } }
     body.app .active.flash .prog b { background: #5fd08f; box-shadow: 0 0 8px rgba(95,208,143,.6); }
     .chk .s.fail { color: #e05a4f; }
     .chip.err { color: #f0a29a; border-color: rgba(224,90,79,.35); background: rgba(224,90,79,.07); }
@@ -49,17 +49,18 @@ window.FAI = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#e05a4f
     }
     raf = requestAnimationFrame(liveTick);
   }
-  function complete(then) {
+  // the next step comes in as the green ends: its card starts leaving 0.3 s before (advanceTo), the summary waits for the end
+  function complete(then, early) {
     finishing = true;
     iconDone();
     const be = $('bar'); if (be) be.style.width = '100%';
     const pe = $('pct'); if (pe) pe.textContent = '%' + Math.round(((idx + 1) / Math.max(1, steps.length)) * 100);
     const ac = document.querySelector('.active'); ac.classList.remove('flash'); void ac.offsetWidth; ac.classList.add('flash');
-    setTimeout(() => ac.classList.remove('flash'), 1950);
+    setTimeout(() => ac.classList.remove('flash'), FLASH);
     const pl = $('pill'); if (pl) pl.classList.add('ok');
     const tx = $('pilltx'); if (tx) tx.textContent = 'Tamamlandı';
     closeLog();
-    setTimeout(then, 1950);
+    setTimeout(then, early ? FLASH - FADE : FLASH);
   }
   function advanceTo(k) {
     $('abody').className = 'body-leave';
@@ -185,7 +186,7 @@ window.FAI = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#e05a4f
       paintStatus();
       if (R.busy || finishing) return;
       if (m.phase === 'finished') { R.busy = true; complete(() => show('done')); }
-      else if (m.cur > idx) { R.busy = true; complete(() => advanceTo(R.cur)); }
+      else if (m.cur > idx) { R.busy = true; complete(() => advanceTo(R.cur), true); }
     },
     displayDone(m) {
       if (m.confirm) askKeep();

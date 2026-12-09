@@ -52,10 +52,10 @@ h1 { font-family: "Segoe UI Variable Display", "Segoe UI"; font-weight: 600; fon
 .rimbox { position: relative; border-radius: 18px; }
 .rimbg { animation: spin 4.8s linear infinite; }
 /* a finished step: the rim turns green once, then back to its own colour */
-.rimbox.flash .rimbg { animation: spin 4.8s linear infinite, okflash .95s ease-in-out; }
-body.rainbow .rimbox.flash .rimbg { animation: spin 4.8s linear infinite, okflashr .95s ease-in-out; }
-@keyframes okflash { 0%, 100% { filter: none; } 30%, 65% { filter: hue-rotate(var(--okrot, 95deg)) saturate(1.25) brightness(1.2); } }
-@keyframes okflashr { 0%, 100% { filter: none; } 30%, 65% { filter: grayscale(1) sepia(1) hue-rotate(80deg) saturate(3) brightness(1.1); } }
+.rimbox.flash .rimbg { animation: spin 4.8s linear infinite, okflash 1.95s ease-in-out; }
+body.rainbow .rimbox.flash .rimbg { animation: spin 4.8s linear infinite, okflashr 1.95s ease-in-out; }
+@keyframes okflash { 0%, 100% { filter: none; } 15.385%, 84.615% { filter: hue-rotate(var(--okrot, 95deg)) saturate(1.25) brightness(1.2); } }
+@keyframes okflashr { 0%, 100% { filter: none; } 15.385%, 84.615% { filter: grayscale(1) sepia(1) hue-rotate(80deg) saturate(3) brightness(1.1); } }
 .rimbox.flash .rimbg.glow { opacity: 1; }
 body.gold .rimbg { background:
     conic-gradient(from calc(var(--a) * -1.7 + 40deg), transparent 0 58deg, rgba(255,255,255,.95) 66deg, transparent 76deg, transparent 222deg, rgba(255,250,220,.8) 230deg, transparent 240deg),
@@ -145,13 +145,20 @@ body.gold .rimbox.go .rimbg { background: conic-gradient(from var(--a), #b8901c 
 .shim { font-size: 12.5px; font-weight: 600; background: linear-gradient(90deg, #8d7a2a 0%, #fff3b8 45%, #F5C400 55%, #8d7a2a 100%); background-size: 220% 100%;
         -webkit-background-clip: text; background-clip: text; color: transparent; animation: shim 1.8s linear infinite; }
 @keyframes shim { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+/* waiting for the user: the words stay one colour and a narrow shine passes over them */
+.pill.wait .shim { background-image: linear-gradient(90deg, #F5C400 0%, #F5C400 40%, #fff3b8 50%, #F5C400 60%, #F5C400 100%); background-size: 300% 100%; animation-duration: 2.6s; }
 .pill.ok { background: rgba(120,200,120,.07); border-color: rgba(120,200,120,.25); }
 .pill.ok .shim { animation: none; background: none; color: #9fd89f; }
 .chip { font-size: 12px; color: var(--mut); padding: 6px 12px; border-radius: 15px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
 .prog { height: 3px; border-radius: 2px; background: rgba(255,255,255,.06); margin-top: 14px; overflow: hidden; }
 .prog b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #a88600, var(--acc), #fff1b0); box-shadow: 0 0 10px rgba(245,196,0,.6); }
 .body-leave { animation: leave .3s ease forwards; }
-.body-enter { animation: enter .45s cubic-bezier(.2,.8,.2,1); }
+.body-enter { animation: enter .3s ease; }
+/* the step's bar: a dot matrix (see mountMatrix); a step with the restart line is taller so the matrix fits */
+.mx { height: 34px; margin-top: 14px; border-radius: 8px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.05); overflow: hidden; }
+.mx canvas { display: block; width: 100%; height: 100%; }
+.mx b { display: none; }
+.active:has(#abody .chip) { height: 238px; }
 @keyframes leave { to { opacity: 0; transform: translateY(-14px); filter: blur(2px); } }
 @keyframes enter { from { opacity: 0; transform: translateY(18px); filter: blur(2px); } }
 .pips { display: flex; gap: 4px; }
@@ -1270,6 +1277,47 @@ function addLog(s, kind = 'run') {
   $('logcnt').textContent = logCount + ' satır';
 }
 function closeLog() { logLines = logLines.map(l => l.replace('ln cur run', 'ln ok').replace('ln cur', 'ln')); $('log').innerHTML = logLines.join(''); }
+// ---- the step's bar: a dot matrix that fills left to right; when the step passes it turns green with the rim ----
+// One clock for all the green: the rim's okflash (1.95 s) starts it; in 0.3 s, held, out 0.3 s, the same curve both ways.
+// The card leaves during the last 0.3 s, so the green ends as the next step comes in; a new step starts in the accent colour.
+const OKRGB = [95, 208, 143], FLASH = 1950, FADE = 300;
+let mxFlashAt = -1e9, mxStop = null;
+const bez = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+// CSS ease-in-out (cubic-bezier(.42,0,.58,1)): the curve okflash runs between its keyframes
+function easeIO(x) { let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (bez(m, .42, .58) < x) lo = m; else hi = m; } return bez((lo + hi) / 2, 0, 1); }
+function flashK(now) { const f = (now - mxFlashAt) / FLASH, e = FADE / FLASH; if (f < 0 || f > 1) return 0; return f < e ? easeIO(f / e) : f < 1 - e ? 1 : easeIO((1 - f) / e); }
+document.addEventListener('animationstart', (e) => { if (/^okflash/.test(e.animationName)) mxFlashAt = performance.now(); });
+function accRgb() { const h = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim().replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function mountMatrix() {
+  if (mxStop) { mxStop(); mxStop = null; }
+  const cv = $('mxc'); if (!cv) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  // the grid spreads over the whole box: no empty strip at the edges
+  const S = 4, cols = Math.floor(W / S), rows = Math.floor(H / S), sx = W / cols, sy = H / rows, seed = Array.from({ length: cols * rows }, Math.random);
+  const ACC = accRgb(), t0 = performance.now();
+  let dead = false, shown = 0, last = t0;
+  (function fr(ts) {
+    if (dead || !cv.isConnected) return;
+    const be = $('bar'), prog = be && be.style.width ? parseFloat(be.style.width) / 100 : 0;
+    // the lit front eases toward the bar and lands on it exactly (at 100 % the last column lights too)
+    shown += (prog - shown) * Math.min(1, (ts - last) / 120); last = ts; if (Math.abs(prog - shown) < .5 / cols) shown = prog;
+    const k = flashK(ts), front = Math.floor(shown * cols), col = ACC.map((v, i) => Math.round(v + (OKRGB[i] - v) * k)), t = (ts - t0) / 1000;
+    // the step icon's green follows the same value
+    if (finishing) { const sc = document.querySelector('#sic canvas'), s = sc && SH.find(x => x.cv === sc); if (s) { s.dn = k; s.dnTo = k; } }
+    g.clearRect(0, 0, W, H);
+    for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++) {
+      const sd = seed[x * rows + y], fl = Math.sin(t * 6 + sd * 40) * .5 + .5, lit = x < front; let a;
+      if (lit) { const age = (front - x) / Math.max(front, 1); a = (sd > .25 + age * .45 ? .85 : .2) * (.6 + .4 * fl); if (front - x < 3) a = .95; if (k) a = Math.min(1, a + .35 * k); }
+      else a = sd > .95 ? .13 : .035;
+      g.fillStyle = lit ? `rgba(${col},${a})` : `rgba(255,255,255,${a})`;
+      g.fillRect(x * sx + (sx - 2) / 2, y * sy + (sy - 2) / 2, 2, 2);
+    }
+    requestAnimationFrame(fr);
+  })(t0);
+  mxStop = () => { dead = true; };
+}
 function renderStep(first) {
   const st = steps[idx], n = steps.length, nx = steps[idx + 1];
   const html = `
@@ -1278,7 +1326,7 @@ function renderStep(first) {
       <div class="atext"><h2>${st.t}</h2><p>${st.s}</p></div><div class="pct" id="pct">%0</div></div>
     <div class="arow" style="margin-top:18px"><div class="pill" id="pill"><div class="dm">${dots()}</div><span class="shim" id="pilltx">Çalışıyor</span></div>
       ${st.r ? `<div class="chip">Yeniden başlatma ${st.r} / 3 · bilgisayar açılınca bu pencere kendiliğinden açılır.</div>` : ''}</div>
-    <div class="prog"><b id="bar"></b></div>`;
+    <div class="mx"><canvas id="mxc"></canvas><b id="bar"></b></div>`;
   const asking = !!(st.ask && !st.answered);
   const b = $('abody'); b.innerHTML = asking ? askHtml(n) : html; b.className = first ? '' : 'body-enter';
   document.querySelector('.active').classList.toggle('tall', asking); if (asking) wireAsk();
@@ -1288,6 +1336,7 @@ function renderStep(first) {
   detailShown = 0; litShown = -1; sicLit = -1;
   if (asking) addLog('waiting for the scaling and colour choice', 'wait');
   else if (st.answered) addLog(st.log, 'run');
+  mxFlashAt = -1e9; mountMatrix();
 }
 function tick(now) {
   if (screen !== 'setup') return;
@@ -1304,10 +1353,10 @@ function tick(now) {
     finishing = true;
     iconDone();
     const ac = document.querySelector('.active'); ac.classList.remove('flash'); void ac.offsetWidth; ac.classList.add('flash');
-    setTimeout(() => ac.classList.remove('flash'), 1000);
+    setTimeout(() => ac.classList.remove('flash'), FLASH);
     $('pill').classList.add('ok'); $('pilltx').textContent = 'Tamamlandı';
     closeLog();
-    setTimeout(advance, Math.max(1000, 650 * speed));
+    setTimeout(advance, FLASH - FADE);   // the card leaves while the green fades out
   }
   raf = requestAnimationFrame(tick);
 }

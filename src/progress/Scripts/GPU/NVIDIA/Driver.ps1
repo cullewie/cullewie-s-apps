@@ -137,6 +137,8 @@
         }
 
         Write-Host "GPU: $($GPU.Name)" -ForegroundColor Green
+        # the card's maker and model are in its PCI id (SUBSYS_mmmmvvvv: model, vendor); the part after the \ is its slot
+        Write-Host "PCI: $(($GPU.PNPDeviceID -split '\\')[0..1] -join '\')"
 
         $OSList = (Invoke-RestMethod `
             -Uri "${API}4" -Headers $Headers -UseBasicParsing).LookupValueSearch.LookupValues.LookupValue
