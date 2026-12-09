@@ -16,9 +16,9 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $previousSecurityProtocol = [Net.ServicePointManager]::SecurityProtocol
 $Repository = 'cullewie/cullewie-s-apps'
-$PayloadCommit = '9496ad4b3ffe7e45e4712632b5e065dd9eaed7ee'
-$ManifestSha256 = '26a659f20bac09e55e6ea624f98a8576525ce562bd6767a346e4f416e821c7e5'
-$SetupManifestSha256 = '41ee7e9c77e8e601b35b84a6634b0dfe364ac65421ba3b6cf367c6f20b569259'
+$PayloadCommit = 'c713b52fa9718371bfab7563c4278cc830299c6b'
+$ManifestSha256 = '3328a72443231914506539aa814b6072915fa3dccfddd428feb853d1d05b42a5'
+$SetupManifestSha256 = 'e16f13dc768eb9418fcd2c9e58aa4af5e47f76c612ee2229722200701f868536'
 # the files live in the repo's src folder; the manifests' paths are relative to it (the installed layout)
 $RawRoot = 'https://raw.githubusercontent.com/' + $Repository + '/' + $PayloadCommit + '/src'
 $stage = $null
@@ -98,8 +98,9 @@ try {
         Copy-Item -LiteralPath (Join-Path $dir 'web\cullewie.ico') -Destination $ico -Force
         $lnk = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\cullewie's apps.lnk"
         $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-        $s.TargetPath = $ps
-        $s.Arguments = "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$apps`""
+        # conhost --headless: no console flashes when the entry is clicked
+        $s.TargetPath = "$env:SystemRoot\System32\conhost.exe"
+        $s.Arguments = "--headless `"$ps`" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$apps`""
         $s.IconLocation = "$ico,0"; $s.Description = "cullewie's apps"; $s.WindowStyle = 7
         $s.Save()
         # "Run as administrator" (the shell link's SLDF_RUNAS_USER flag)
@@ -117,7 +118,7 @@ try {
     Remove-Item -LiteralPath (Join-Path $dir 'After-Setup.ps1') -Force -ErrorAction SilentlyContinue
     $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType Interactive -RunLevel Highest
     # every sign-in: a newer NVIDIA driver on NVIDIA's site shows a small box at the bottom right (Notify.ps1)
-    $checkAction = New-ScheduledTaskAction -Execute $ps -Argument "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $dir 'Notify.ps1')`""
+    $checkAction = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$ps`" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $dir 'Notify.ps1')`""
     $checkTrigger = New-ScheduledTaskTrigger -AtLogOn -User $identity.Name
     $checkTrigger.Delay = 'PT1M'
     $checkSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
