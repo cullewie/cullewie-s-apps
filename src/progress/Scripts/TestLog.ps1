@@ -129,7 +129,7 @@ function Register-NextBootLog {
     try {
         $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-NextBootCommand)))
         $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-        $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe`" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand $encoded"
+        $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand $encoded"
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
         $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
         Register-ScheduledTask -TaskName 'cullewie-nextboot' -Action $action -Trigger $trigger -Principal $principal -Force -ErrorAction Stop | Out-Null

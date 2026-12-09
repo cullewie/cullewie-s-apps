@@ -494,7 +494,7 @@ Write-Log 'Microsoft Store and Xbox apps, and the removed apps: installed after 
 if (-not $inventory) { Write-Log '  (no saved list of removed apps: All-in ran before this version saved one, so only Store and Xbox)' 'Yellow' }
 try {
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-    $appsAction = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe`" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -AppsOnly"
+    $appsAction = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -AppsOnly"
     $appsTrigger = New-ScheduledTaskTrigger -AtLogOn -User $user
     $appsPrincipal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
     $appsSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::FromHours(2))
