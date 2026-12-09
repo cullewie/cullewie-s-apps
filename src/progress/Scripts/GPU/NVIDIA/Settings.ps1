@@ -631,16 +631,26 @@ else {
         Write-Host 'NVIDIA profiles: imported.' -ForegroundColor Green
         # read back: Profile Inspector -exportCustomized writes every customized profile to CustomProfiles_<time>.nip
         # next to the program and exits; each wanted setting is compared with what the driver now holds
+        # The driver can take a few seconds to hold what was just imported: right after the import an export once held
+        # only the driver's own default (2026-12-09, 1 of 83), while Profile Inspector showed every setting. So an export
+        # that lacks settings is taken again, after 5 s, up to 4 times in all.
         try {
-            $dir = Split-Path $inspector; $t0 = (Get-Date).AddSeconds(-2)
-            $exp = Start-Process $inspector -ArgumentList '-exportCustomized' -WorkingDirectory $dir -PassThru
-            if (-not $exp.WaitForExit(60000)) { try { $exp.Kill() } catch { }; throw 'the export did not finish in 60 s' }
-            $file = Get-ChildItem -LiteralPath $dir -Filter 'CustomProfiles_*.nip' | Where-Object { $_.LastWriteTime -ge $t0 } | Sort-Object LastWriteTime | Select-Object -Last 1
-            if (-not $file) { throw 'no export file was written' }
+            $dir = Split-Path $inspector
             $after = "$env:ProgramData\Cullewie\Work\nvidia-profiles-after.nip"
-            Copy-Item -LiteralPath $file.FullName -Destination $after -Force; Remove-Item -LiteralPath $file.FullName -Force
-            $have = @{}
-            foreach ($p in ([xml](Get-Content -LiteralPath $after -Raw)).ArrayOfProfile.Profile) { foreach ($s in @($p.Settings.ProfileSetting)) { $have["$($p.ProfileName)|$($s.SettingID)"] = [string]$s.SettingValue } }
+            for ($try = 1; $try -le 4; $try++) {
+                if ($try -gt 1) { Start-Sleep -Seconds 5 }
+                $t0 = (Get-Date).AddSeconds(-2)
+                $exp = Start-Process $inspector -ArgumentList '-exportCustomized' -WorkingDirectory $dir -PassThru
+                if (-not $exp.WaitForExit(60000)) { try { $exp.Kill() } catch { }; throw 'the export did not finish in 60 s' }
+                $file = Get-ChildItem -LiteralPath $dir -Filter 'CustomProfiles_*.nip' | Where-Object { $_.LastWriteTime -ge $t0 } | Sort-Object LastWriteTime | Select-Object -Last 1
+                if (-not $file) { throw 'no export file was written' }
+                Copy-Item -LiteralPath $file.FullName -Destination $after -Force; Remove-Item -LiteralPath $file.FullName -Force
+                $have = @{}
+                foreach ($p in ([xml](Get-Content -LiteralPath $after -Raw)).ArrayOfProfile.Profile) { foreach ($s in @($p.Settings.ProfileSetting)) { $have["$($p.ProfileName)|$($s.SettingID)"] = [string]$s.SettingValue } }
+                $absent = @($wanted | Where-Object { -not $have.ContainsKey("$($_.Profile)|$($_.Id)") }).Count
+                if (-not $absent) { break }
+                if ($try -lt 4) { Write-Host "  export $try of 4: $absent of $($wanted.Count) settings not in it yet, taken again in 5 s" }
+            }
             $same = 0; $missing = 0; $diff = 0
             foreach ($w in $wanted) {
                 $k = "$($w.Profile)|$($w.Id)"
@@ -648,7 +658,7 @@ else {
                 elseif ($have[$k] -ne $w.Value) { $diff++; Write-Host "  differs: $($w.Profile) / $($w.Name) ($($w.Id)), wanted $($w.Value), driver $($have[$k])" -ForegroundColor Yellow }
                 else { $same++ }
             }
-            Write-Host "Read back from the driver: $same of $($wanted.Count) match, $diff differ, $missing not in the export"
+            Write-Host "Read back from the driver: $same of $($wanted.Count) match, $diff differ, $missing not in the export ($([Math]::Min($try, 4)) export(s))"
         }
         catch { Write-Host "Read back from the driver: skipped ($($_.Exception.Message))" -ForegroundColor Yellow }
     }
