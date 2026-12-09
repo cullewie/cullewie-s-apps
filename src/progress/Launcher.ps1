@@ -365,9 +365,8 @@ finally {
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $taskArgument = if ($Ui) { "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$uiScript`" -Resume" }
                     else { "-NoLogo -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -ResumeFullSetup" }
-    # with the window: conhost --headless, so no console flashes at sign-in (-WindowStyle Hidden hides it only after it opens)
-    $action = if ($Ui) { New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$($script:PowerShellExe)`" $taskArgument" }
-              else { New-ScheduledTaskAction -Execute $script:PowerShellExe -Argument $taskArgument }
+    # not conhost --headless: the setup window did not open that way (2026-12-09, the sign-in after safe mode)
+    $action = New-ScheduledTaskAction -Execute $script:PowerShellExe -Argument $taskArgument
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
@@ -478,7 +477,7 @@ function Resume-FullSetup {
     if ($Ui) {
         # after this restart the window opens once more, elevated, for the last question (Digital Vibrance)
         $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-        $doneAction = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$($script:PowerShellExe)`" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $script:RepoRoot 'Web.ps1')`" -Done"
+        $doneAction = New-ScheduledTaskAction -Execute $script:PowerShellExe -Argument "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $script:RepoRoot 'Web.ps1')`" -Done"
         $doneTrigger = New-ScheduledTaskTrigger -AtLogOn -User $user
         $donePrincipal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
         try { Register-ScheduledTask -TaskName 'cullewie-done' -Action $doneAction -Trigger $doneTrigger -Principal $donePrincipal -Force | Out-Null } catch { }

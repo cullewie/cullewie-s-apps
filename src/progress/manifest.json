@@ -3,8 +3,8 @@
     "files":  [
                   {
                       "path":  "Launcher.ps1",
-                      "size":  38349,
-                      "sha256":  "7860a934a80d5ad2d25b8fb37215a2d47382c5c0b14338c888314f8ac8ecfda3"
+                      "size":  38101,
+                      "sha256":  "17487360ce05c33776601eaec9c60954d449e18c6255dec5a9a0f8230eb33573"
                   },
                   {
                       "path":  "Scripts/App/Core.ps1",
