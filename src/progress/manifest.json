@@ -3,8 +3,8 @@
     "files":  [
                   {
                       "path":  "Launcher.ps1",
-                      "size":  38101,
-                      "sha256":  "17487360ce05c33776601eaec9c60954d449e18c6255dec5a9a0f8230eb33573"
+                      "size":  37989,
+                      "sha256":  "fa2bcf07e6402846c79f302277e3c5000b43b595f87de4ada28f12d53f2d5d1a"
                   },
                   {
                       "path":  "Scripts/App/Core.ps1",
@@ -93,8 +93,8 @@
                   },
                   {
                       "path":  "Scripts/GPU/NVIDIA/Settings.ps1",
-                      "size":  33052,
-                      "sha256":  "d6beb403769f6ff2c09f470378774fbda6d28f107580c8a69b52a2c20635493c"
+                      "size":  29694,
+                      "sha256":  "54c9aa8f4bbfba5648e222a048972701a6c2b5b1747a6beb594f09033a7631ed"
                   },
                   {
                       "path":  "Scripts/GPU/Refresh-Rate.ps1",
@@ -143,8 +143,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Tweaks.ps1",
-                      "size":  95478,
-                      "sha256":  "7a9a60fe9c39c81d9441f18aabd9e96f2a51e44accf01438289519c1ae5a6ba2"
+                      "size":  95330,
+                      "sha256":  "2085eed42ef9f3a9d26d008590570f252d7fb4e322f0d8301eaa085fdc23e1a7"
                   },
                   {
                       "path":  "Scripts/Windows/Vanilla.ps1",

@@ -365,7 +365,6 @@ finally {
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $taskArgument = if ($Ui) { "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$uiScript`" -Resume" }
                     else { "-NoLogo -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -ResumeFullSetup" }
-    # not conhost --headless: the setup window did not open that way (2026-12-09, the sign-in after safe mode)
     $action = New-ScheduledTaskAction -Execute $script:PowerShellExe -Argument $taskArgument
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest

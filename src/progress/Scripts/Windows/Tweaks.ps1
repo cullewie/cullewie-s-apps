@@ -444,12 +444,10 @@ Get-ChildItem "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-
     Where-Object { $_.PSChildName -match '^\d{4}$' } |
     ForEach-Object { Set-Reg -Path $_.PSPath -Name "RMHdcpKeyglobZero" -Value 1 }
 # ASUS AURA LED controller off (USB, ASUS vendor id 0B05). Matched by the vendor id and the name together, so no
-# other USB device is touched; one already disabled is left as it is and logged so.
-$aura = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USB\VID_0B05&*' -and $_.FriendlyName -like '*AURA LED Controller*' })
+# other USB device is touched; one already disabled is left as it is.
+$aura = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USB\VID_0B05&*' -and $_.FriendlyName -like '*AURA LED Controller*' -and $_.Status -ne 'Error' })
 foreach ($d in $aura) {
-    $id = $d.InstanceId -replace '\\[^\\]*$', ''
-    if ("$($d.ConfigManagerErrorCode) $($d.Problem)" -match 'DISABLED|\b22\b') { Write-Host "ASUS AURA LED controller: already off ($id)"; continue }
-    Write-Host "ASUS AURA LED controller off: $id"
+    Write-Host "ASUS AURA LED controller off: $($d.InstanceId -replace '\\[^\\]*$', '')"
     try { Disable-PnpDevice -InstanceId $d.InstanceId -Confirm:$false -ErrorAction Stop } catch { Write-Host "  could not be disabled: $($_.Exception.Message)" }
 }
 
