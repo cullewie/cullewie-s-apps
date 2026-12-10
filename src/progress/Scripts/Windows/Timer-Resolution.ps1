@@ -15,6 +15,10 @@
         1 {
 
 Clear-Host
+# result log (Results.ps1, results.log): the service's state at the end and every error this run hid
+$global:CullewieResultsSource = 'Timer-Resolution'
+. (Join-Path $PSScriptRoot 'Results.ps1')
+$resultsErrorStart = $Error.Count
 
 # create .cs file
 $csfile = @'
@@ -227,6 +231,7 @@ $wait = (Get-Date).AddSeconds(20)
 while ((Get-Service -Name "Set Timer Resolution Service" -ErrorAction SilentlyContinue) -and (Get-Date) -lt $wait) { Start-Sleep -Milliseconds 500 }
 if (Get-Service -Name "Set Timer Resolution Service" -ErrorAction SilentlyContinue) {
     Write-Host "Timer Resolution: the old service is still being removed; restart Windows and run this again." -ForegroundColor Red
+    Write-Result 'FAIL' 'Timer Resolution service' 'old service still being removed; not installed'
     Remove-Item "$env:SystemDrive\Windows\SetTimerResolutionService.cs" -ErrorAction SilentlyContinue
     exit 1
 }
@@ -284,6 +289,7 @@ Remove-Item "$env:SystemDrive\Windows\SetTimerResolutionService.exe" -Force -Err
 $csc = Start-Process -Wait -PassThru "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -ArgumentList "-out:C:\Windows\SetTimerResolutionService.exe `"-win32icon:$iconPath`" C:\Windows\SetTimerResolutionService.cs" -WindowStyle Hidden
 if ($csc.ExitCode -ne 0 -or -not (Test-Path "$env:SystemDrive\Windows\SetTimerResolutionService.exe")) {
     Write-Host "Timer Resolution: compiling the service failed (csc exit code $($csc.ExitCode)); nothing was installed." -ForegroundColor Red
+    Write-Result 'FAIL' 'Timer Resolution service' "compile failed (csc exit $($csc.ExitCode)); not installed"
     Remove-Item "$env:SystemDrive\Windows\SetTimerResolutionService.cs" -ErrorAction SilentlyContinue
     exit 1
 }
@@ -305,6 +311,8 @@ cmd /c "reg add `"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel`"
 # next steps. The service state goes to the log instead.
 $timerService = Get-Service -Name "Set Timer Resolution Service" -ErrorAction SilentlyContinue
 Write-Host "Timer Resolution service: $(if ($timerService) { "$($timerService.Status), $($timerService.StartType)" } else { 'not installed' })"
+Write-Result $(if ($timerService -and $timerService.Status -eq 'Running') { 'OK' } else { 'FAIL' }) 'Timer Resolution service' $(if ($timerService) { "$($timerService.Status), $($timerService.StartType)" } else { 'not installed' })
+Write-ErrorResults $resultsErrorStart
 
 exit
 

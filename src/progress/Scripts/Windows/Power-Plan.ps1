@@ -15,6 +15,10 @@
         1 {
 
 Clear-Host
+# result log (Results.ps1, results.log): every powercfg and cmd call that changes a setting, with its exit code
+$global:CullewieResultsSource = 'Power-Plan'
+. (Join-Path $PSScriptRoot 'Results.ps1')
+$resultsErrorStart = $Error.Count
 
 # CULLEWIE999: a copy of Ultimate Performance, then the 177 settings (AC and DC) below and the toolkit's own settings,
 # then FPSHEAVEN2026's values over them (AMD or Intel, by processor), except sleep and display off (never).
@@ -612,6 +616,8 @@ cmd /c "powercfg /SETACTIVE 99999999-9999-9999-9999-999999999999 >nul 2>&1"
 # no Power Options window: a window opened in the middle of All-in took focus, and clicks in it got in the way of the
 # next steps. The active plan goes to the log instead.
 Write-Host "Power plan: $((powercfg /getactivescheme) -join ' ') - $vendor values"
+Write-Result 'INFO' 'active power plan' ((powercfg /getactivescheme) -join ' ')
+Write-ErrorResults $resultsErrorStart
 
 exit
 

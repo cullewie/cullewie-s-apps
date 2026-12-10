@@ -14,6 +14,9 @@ param(
         $Host.PrivateData.ProgressForegroundColor = "White"
         Clear-Host
         New-Item -ItemType Directory -Path "$env:ProgramData\Cullewie\Work" -Force | Out-Null
+# result log (Results.ps1, results.log): the cmd and schtasks calls below with their results
+$global:CullewieResultsSource = 'Defender'
+. (Join-Path $PSScriptRoot 'Results.ps1')
 
 # Kept as Windows default because FACEIT Anti-Cheat needs them: virtualization based
 # security (hypervisor, VBS), memory integrity, the vulnerable driver blocklist and
@@ -32,6 +35,13 @@ $DefenderOptimize = @'
         $Host.PrivateData.ProgressBackgroundColor = "Black"
         $Host.PrivateData.ProgressForegroundColor = "White"
         Clear-Host
+        # result log (Results.ps1 from the release, path filled in by Defender.ps1): each command's exit code as
+        # TrustedInstaller, every value read back after the admin pass, every hidden error
+        $global:CullewieResultsSource = 'Defender'
+        $resultsPs1 = '__CULLEWIE_RESULTS__'
+        if (Test-Path -LiteralPath $resultsPs1) { . $resultsPs1 }
+        else { function Write-Result { }; function Get-TrustedCommand([string]$Command, [string]$Done, [string]$Results = '') { "$Command`nSet-Content -LiteralPath '$Done' -Value ok" }; function Write-TrustedResult { }; function Write-ErrorResults { }; function Test-RegAddCommand { } }
+        $resultsErrorStart = $Error.Count
 
         # Runs $Command once as TrustedInstaller (the service is pointed at powershell for one start).
         # Never kills a busy Windows Modules Installer, waits until the command has finished,
@@ -47,10 +57,11 @@ $DefenderOptimize = @'
                 if (-not (Get-Process TiWorker -ErrorAction SilentlyContinue)) { Stop-Service TrustedInstaller -ErrorAction SilentlyContinue }
                 # the wait was silent before (about 2 minutes in safe mode on a fresh install): said once after 10 s, with the state
                 if (-not $said -and ((Get-Date) - $waitFrom).TotalSeconds -ge 10) { $svc = Get-CimInstance Win32_Service -Filter "Name='TrustedInstaller'" -ErrorAction SilentlyContinue; Write-Host "Waiting for TrustedInstaller (up to 10 minutes)... (TrustedInstaller $($svc.State), start $($svc.StartMode), accepts stop $($svc.AcceptStop))" -ForegroundColor DarkGray; $said = $true }
-                if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller is busy with Windows servicing; this step was skipped.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true; return }
+                if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller is busy with Windows servicing; this step was skipped.' -ForegroundColor Yellow; Write-Result 'FAIL' 'trusted: Defender settings' 'skipped: TrustedInstaller busy for 10 minutes'; $global:CullewieTrustedFailed = $true; return }
                 Start-Sleep -Seconds 2
             }
-            $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("$Command`nSet-Content -LiteralPath '$done' -Value ok"))
+            # the command reports its own errors and exit code into $done (Get-TrustedCommand, Results.ps1)
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-TrustedCommand $Command $done $resultsPs1)))
             try {
                 sc.exe config TrustedInstaller binPath= "cmd.exe /c powershell.exe -NoProfile -EncodedCommand $encoded" | Out-Null
                 sc.exe start TrustedInstaller | Out-Null
@@ -69,6 +80,7 @@ $DefenderOptimize = @'
                 Write-Host "TrustedInstaller path was NOT restored. Run as admin: sc.exe config TrustedInstaller binPath= `"$default`"" -ForegroundColor Red
                 $global:CullewieTrustedBroken = $true
             }
+            Write-TrustedResult $Command $done
             if (Test-Path -LiteralPath $done) { Remove-Item -LiteralPath $done -Force }
             else { Write-Host 'A TrustedInstaller step did not finish in time; it may not be applied.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true }
         }
@@ -157,10 +169,17 @@ Run-Trusted "Invoke-Expression ([IO.File]::ReadAllText('$trustedPs1'))"
 # keep the file if the step timed out: TrustedInstaller may still be reading it
 if (-not $global:CullewieTrustedFailed) { Remove-Item $trustedPs1 -Force -ErrorAction SilentlyContinue }
 
-# run $windowssecuritysettings as admin
+# run $windowssecuritysettings as admin (its cmd exit codes are not logged: admins cannot write many of these keys,
+# so this pass "fails" where the TrustedInstaller pass already wrote them; what counts is read back below)
+$global:CullewieResultsQuiet = $true
 foreach ($command in $windowssecuritysettings) {
     Invoke-Expression $command
 }
+$global:CullewieResultsQuiet = $false
+# what Windows holds now, one line per value
+foreach ($command in $windowssecuritysettings) { Test-RegAddCommand $command }
+# every error this run hid, with its script line, into results.log
+Write-ErrorResults $resultsErrorStart
 
 # full setup: the launcher's safe-mode step removes safe boot and restarts after this script
 $noRestartMarker = "$env:ProgramData\Cullewie\Work\defenderoptimize.norestart"
@@ -179,6 +198,8 @@ shutdown -r -t 00
 }
 if ($global:CullewieTrustedFailed -or $global:CullewieTrustedBroken) { exit 1 }
 '@
+# the result log functions it loads (Results.ps1); they stay in this release
+$DefenderOptimize = $DefenderOptimize.Replace('__CULLEWIE_RESULTS__', (Join-Path $PSScriptRoot 'Results.ps1').Replace("'", "''"))
 Set-Content -Path "$env:ProgramData\Cullewie\Work\defenderoptimize.ps1" -Value $DefenderOptimize -Force
 if ($QueueOnly) {
 Set-Content -Path "$env:ProgramData\Cullewie\Work\defenderoptimize.norestart" -Value '' -Force
@@ -196,11 +217,11 @@ cmd /c "reg add `"HKEY_CURRENT_USER\SOFTWARE\Microsoft\Edge\SmartScreenEnabled`"
 cmd /c "reg add `"HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\AppHost`" /v `"EnableWebContentEvaluation`" /t REG_DWORD /d `"0`" /f >nul 2>&1"
 
 # scheduled tasks - needs normal boot as admin
-schtasks /Change /TN "Microsoft\Windows\ExploitGuard\ExploitGuard MDM policy Refresh" /Disable 2>$null | Out-Null
-schtasks /Change /TN "Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance" /Disable 2>$null | Out-Null
-schtasks /Change /TN "Microsoft\Windows\Windows Defender\Windows Defender Cleanup" /Disable 2>$null | Out-Null
-schtasks /Change /TN "Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan" /Disable 2>$null | Out-Null
-schtasks /Change /TN "Microsoft\Windows\Windows Defender\Windows Defender Verification" /Disable 2>$null | Out-Null
+schtasks /Change /TN "Microsoft\Windows\ExploitGuard\ExploitGuard MDM policy Refresh" /Disable 2>$null | Out-Null; Write-Result $(if ($LASTEXITCODE -eq 0) { 'OK' } else { 'FAIL' }) 'schtasks disable Microsoft\Windows\ExploitGuard\ExploitGuard MDM policy Refresh' "exit $LASTEXITCODE"
+schtasks /Change /TN "Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance" /Disable 2>$null | Out-Null; Write-Result $(if ($LASTEXITCODE -eq 0) { 'OK' } else { 'FAIL' }) 'schtasks disable Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance' "exit $LASTEXITCODE"
+schtasks /Change /TN "Microsoft\Windows\Windows Defender\Windows Defender Cleanup" /Disable 2>$null | Out-Null; Write-Result $(if ($LASTEXITCODE -eq 0) { 'OK' } else { 'FAIL' }) 'schtasks disable Microsoft\Windows\Windows Defender\Windows Defender Cleanup' "exit $LASTEXITCODE"
+schtasks /Change /TN "Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan" /Disable 2>$null | Out-Null; Write-Result $(if ($LASTEXITCODE -eq 0) { 'OK' } else { 'FAIL' }) 'schtasks disable Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan' "exit $LASTEXITCODE"
+schtasks /Change /TN "Microsoft\Windows\Windows Defender\Windows Defender Verification" /Disable 2>$null | Out-Null; Write-Result $(if ($LASTEXITCODE -eq 0) { 'OK' } else { 'FAIL' }) 'schtasks disable Microsoft\Windows\Windows Defender\Windows Defender Verification' "exit $LASTEXITCODE"
 
 if ($QueueOnly) {
     Write-Host "Defender changes are ready for the full setup safe-mode step.`n" -ForegroundColor Yellow

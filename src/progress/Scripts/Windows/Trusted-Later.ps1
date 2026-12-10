@@ -13,6 +13,10 @@ $taskName = 'cullewie-trusted-later'
 $pendingKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
 $work = Split-Path -Parent $later
 Start-Transcript -LiteralPath (Join-Path $work 'trusted-later.log') -Append -Force | Out-Null
+# result log: each queued command's errors and exit code go to results.log (Results.ps1 is copied next to this script)
+$results = Join-Path $later 'Results.ps1'
+$global:CullewieResultsSource = 'trusted-later'
+if (Test-Path -LiteralPath $results) { . $results } else { function Get-TrustedCommand([string]$Command, [string]$Done, [string]$Results = '') { "$Command`nSet-Content -LiteralPath '$Done' -Value ok" }; function Write-TrustedResult { } }
 
 function Remove-TrustedLater {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
@@ -42,8 +46,13 @@ while ((Test-Path -LiteralPath $pendingKey) -or (Get-Service TrustedInstaller).S
 $default = "$env:SystemRoot\servicing\TrustedInstaller.exe"
 $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\TrustedInstaller'
 $done = Join-Path $work ('trusted-' + [guid]::NewGuid().ToString('N') + '.done')
-$command = ($commands | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join "`n"
-$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("$command`nSet-Content -LiteralPath '$done' -Value ok"))
+# one start for all of them; each command reports its own result into its own done file
+$steps = @(foreach ($c in $commands) { [pscustomobject]@{ Text = (Get-Content -LiteralPath $c.FullName -Raw); Done = (Join-Path $work ('trusted-' + [guid]::NewGuid().ToString('N') + '.done')) } })
+# the wrapped commands go into a file (an encoded command line this long could pass cmd.exe's 8191-character limit)
+$runPs1 = Join-Path $work ('trusted-later-run-' + [guid]::NewGuid().ToString('N') + '.ps1')
+$command = ($steps | ForEach-Object { Get-TrustedCommand $_.Text $_.Done $results }) -join "`n"
+Set-Content -LiteralPath $runPs1 -Value "$command`nSet-Content -LiteralPath '$done' -Value ok" -Encoding UTF8
+$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("Invoke-Expression ([IO.File]::ReadAllText('$runPs1'))"))
 try {
     sc.exe config TrustedInstaller binPath= "cmd.exe /c powershell.exe -NoProfile -EncodedCommand $encoded" | Out-Null
     sc.exe start TrustedInstaller | Out-Null
@@ -61,8 +70,14 @@ finally {
 if ((Get-ItemProperty $key).ImagePath -notmatch 'servicing\\TrustedInstaller\.exe"?$') {
     Write-Host "TrustedInstaller path was NOT restored. Run as admin: sc.exe config TrustedInstaller binPath= `"$default`"" -ForegroundColor Red
 }
+foreach ($st in $steps) {
+    Write-TrustedResult $st.Text $st.Done
+    Remove-Item -LiteralPath $st.Done -Force -ErrorAction SilentlyContinue
+}
 if (Test-Path -LiteralPath $done) {
     Remove-Item -LiteralPath $done -Force
+    # kept when the run timed out: TrustedInstaller may still be reading it
+    Remove-Item -LiteralPath $runPs1 -Force -ErrorAction SilentlyContinue
     Write-Host 'Queued TrustedInstaller steps: done.' -ForegroundColor Green
     Remove-TrustedLater
 }

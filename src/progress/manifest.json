@@ -93,8 +93,8 @@
                   },
                   {
                       "path":  "Scripts/GPU/NVIDIA/Settings.ps1",
-                      "size":  29694,
-                      "sha256":  "54c9aa8f4bbfba5648e222a048972701a6c2b5b1747a6beb594f09033a7631ed"
+                      "size":  34658,
+                      "sha256":  "a3598b1bbe8dca55cf39a08bb6b9e0ed8818b273c5864f820808df1fc165d6c8"
                   },
                   {
                       "path":  "Scripts/GPU/Refresh-Rate.ps1",
@@ -113,18 +113,23 @@
                   },
                   {
                       "path":  "Scripts/Windows/Defender.ps1",
-                      "size":  15600,
-                      "sha256":  "85256f9e50444eb4a688ebf33d79a0524320ecd9ad51d0c56cfa2135ecd7c145"
+                      "size":  18273,
+                      "sha256":  "ce2e52e9a11a1bb66246872132d9c959af52bdbdfa32f0f993d39fca1feeb3ac"
                   },
                   {
                       "path":  "Scripts/Windows/Power-Plan.ps1",
-                      "size":  48192,
-                      "sha256":  "4a8dc8567403bebe7f5f95ab073991a246fab5ac32c3f6f8dba4a48abd3a53dc"
+                      "size":  48543,
+                      "sha256":  "3b88e9b85af78a3687c48acff8152dbc28aa8255270f8bb44eb15b643fbfee25"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Results.ps1",
+                      "size":  15879,
+                      "sha256":  "9ccf8358c079769134cb9a65c065bff5e3871b7dc60074705c8a2a55433b8c57"
                   },
                   {
                       "path":  "Scripts/Windows/Services.ps1",
-                      "size":  41806,
-                      "sha256":  "ed75acc86ad258cba6a9121ef8d860a8fb4c9596bc108834f567695c238a834e"
+                      "size":  43917,
+                      "sha256":  "6281759181d067ea0120e8fb8ce12408abe6fa41c9857ecaae2c507d6cd5324b"
                   },
                   {
                       "path":  "Scripts/Windows/Store-Xbox.ps1",
@@ -133,18 +138,18 @@
                   },
                   {
                       "path":  "Scripts/Windows/Timer-Resolution.ps1",
-                      "size":  15646,
-                      "sha256":  "e03d3274b97248531b63a9728da9cd612a8bb8a3ddd5d9f2f42f1485df4c653a"
+                      "size":  16363,
+                      "sha256":  "1d891dea3f7b8c7392b014a042e5d12aef22e69912fb6283c4bb635e92fc8730"
                   },
                   {
                       "path":  "Scripts/Windows/Trusted-Later.ps1",
-                      "size":  4432,
-                      "sha256":  "93efb33577c9d58db32ef6380c02fa0fc8253546c1ade7e90bafe0f388b17435"
+                      "size":  5777,
+                      "sha256":  "7233b3adc8950295037595e54ae133624ee12da28e5d8524a8dc8716c6c4e316"
                   },
                   {
                       "path":  "Scripts/Windows/Tweaks.ps1",
-                      "size":  95602,
-                      "sha256":  "71f903bc57dee682a6761524d111e4ced4825888a9833bfb2fc343f781715e63"
+                      "size":  98932,
+                      "sha256":  "87488eb22e42648f2edfd9380fb68acc39c0aaea65132ba3a92802be7bb12a92"
                   },
                   {
                       "path":  "Scripts/Windows/Vanilla.ps1",

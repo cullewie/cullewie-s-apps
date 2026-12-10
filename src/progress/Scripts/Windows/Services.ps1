@@ -11,6 +11,9 @@ param([switch]$Live, [ValidateSet('off', 'store', 'xbox')][string]$Apps = 'off',
         If (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]"Administrator"))
         {Start-Process PowerShell.exe -ArgumentList ("-NoProfile -ExecutionPolicy Bypass -File `"{0}`"{1}{2} -Apps {3} -PlanPath `"{4}`"" -f $PSCommandPath, $(if ($Live) { ' -Live' } else { '' }), $(if ($PlanOnly) { ' -PlanOnly' } else { '' }), $Apps, $PlanPath.TrimEnd('\')) -Verb RunAs
         Exit}
+# result log (Results.ps1, results.log): the cmd calls below with their exit codes; the safe-mode script logs the services
+$global:CullewieResultsSource = 'Services'
+. (Join-Path $PSScriptRoot 'Results.ps1')
 # Start values that -Apps store / xbox write instead of the list's own (Windows 11 defaults)
 function Get-AppsServiceStart([string]$Apps) {
     $start = @{}
@@ -68,6 +71,14 @@ $ServicesOff = @'
         $Host.PrivateData.ProgressForegroundColor = "White"
         Clear-Host
 
+        # result log (Results.ps1 from the release, path filled in by Services.ps1): every service's start type read back,
+        # every cmd call with its exit code, each TrustedInstaller command's errors, every hidden error
+        $global:CullewieResultsSource = 'Services'
+        $resultsPs1 = '__CULLEWIE_RESULTS__'
+        if (Test-Path -LiteralPath $resultsPs1) { . $resultsPs1 }
+        else { function Write-Result { }; function Get-TrustedCommand([string]$Command, [string]$Done, [string]$Results = '') { "$Command`nSet-Content -LiteralPath '$Done' -Value ok" }; function Write-TrustedResult { }; function Write-ErrorResults { } }
+        $resultsErrorStart = $Error.Count
+
         # TrustedInstaller is held until the next restart: a component change waits for it (Tweaks removes optional
         # features and capabilities, or an update), so Windows set it to automatic, keeps it running and it accepts
         # no stop. Waiting cannot help then (it stalled setup 10 minutes on PCs that were not freshly installed).
@@ -89,6 +100,7 @@ $ServicesOff = @'
             try {
                 New-Item -ItemType Directory -Path $later -Force -ErrorAction Stop | Out-Null
                 Copy-Item -LiteralPath '__CULLEWIE_TRUSTED_LATER__' -Destination (Join-Path $later 'Trusted-Later.ps1') -Force -ErrorAction Stop
+                Copy-Item -LiteralPath $resultsPs1 -Destination (Join-Path $later 'Results.ps1') -Force -ErrorAction SilentlyContinue
                 $global:CullewieTrustedLaterN++
                 $name = '{0:yyyyMMddHHmmss}-{1:d3}.cmd.ps1' -f (Get-Date), $global:CullewieTrustedLaterN
                 Set-Content -LiteralPath (Join-Path $later $name) -Value $Command -Encoding UTF8 -ErrorAction Stop
@@ -99,9 +111,11 @@ $ServicesOff = @'
                 Register-ScheduledTask -TaskName 'cullewie-trusted-later' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
                 $global:CullewieTrustedLater = $true
                 Write-Host "TrustedInstaller is not free now (Windows is changing components); this part runs after the restart. ($(Get-TrustedState))" -ForegroundColor DarkGray
+                Write-Result 'INFO' ('trusted: ' + (($Command -replace '\s+', ' ').Trim())) 'queued for after the restart (trusted-later results follow then)'
             }
             catch {
                 Write-Host "TrustedInstaller is not free now, and this part could not be queued for after the restart: $($_.Exception.Message)" -ForegroundColor Yellow
+                Write-Result 'FAIL' ('trusted: ' + (($Command -replace '\s+', ' ').Trim())) "not run and not queued: $($_.Exception.Message)"
                 $global:CullewieTrustedFailed = $true
             }
         }
@@ -124,7 +138,8 @@ $ServicesOff = @'
                 if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller stayed busy with Windows servicing.' -ForegroundColor Yellow; Add-TrustedLater $Command; return }
                 Start-Sleep -Seconds 2
             }
-            $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("$Command`nSet-Content -LiteralPath '$done' -Value ok"))
+            # the command reports its own errors and exit code into $done (Get-TrustedCommand, Results.ps1)
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-TrustedCommand $Command $done $resultsPs1)))
             try {
                 sc.exe config TrustedInstaller binPath= "cmd.exe /c powershell.exe -NoProfile -EncodedCommand $encoded" | Out-Null
                 sc.exe start TrustedInstaller | Out-Null
@@ -143,6 +158,7 @@ $ServicesOff = @'
                 Write-Host "TrustedInstaller path was NOT restored. Run as admin: sc.exe config TrustedInstaller binPath= `"$default`"" -ForegroundColor Red
                 $global:CullewieTrustedBroken = $true
             }
+            Write-TrustedResult $Command $done
             if (Test-Path -LiteralPath $done) { Remove-Item -LiteralPath $done -Force }
             else { Write-Host 'A TrustedInstaller step did not finish in time; it may not be applied.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true }
         }
@@ -945,6 +961,8 @@ $notApplied = @()
 foreach ($m in [regex]::Matches((Get-Content "$env:ProgramData\Cullewie\Work\servicesoff.reg" -Raw), '(?m)^\[HKEY_LOCAL_MACHINE\\SYSTEM\\ControlSet001\\Services\\([^\]]+)\]\r?\n"Start"=dword:0*(\d)')) {
     $now = (Get-ItemProperty "HKLM:\SYSTEM\ControlSet001\Services\$($m.Groups[1].Value)" -ErrorAction SilentlyContinue).Start
     if ($now -ne [int]$m.Groups[2].Value) { $notApplied += $m.Groups[1].Value }
+    # one line per service: queued (TrustedInstaller held) is decided below, so a mismatch here is logged as it is now
+    Write-Result $(if ($now -eq [int]$m.Groups[2].Value) { 'OK' } else { 'FAIL' }) "service $($m.Groups[1].Value)" "Start wanted $($m.Groups[2].Value), is $(if ($null -eq $now) { '(no key)' } else { $now })"
 }
 if ($notApplied -and $global:CullewieTrustedLater) {
     # only TrustedInstaller can write these; its import is queued and runs after the restart
@@ -960,6 +978,9 @@ elseif ($notApplied) {
 # remove safe mode boot
 cmd /c "bcdedit /deletevalue {current} safeboot >nul 2>&1"
 
+# every error this run hid, with its script line, into results.log
+Write-ErrorResults $resultsErrorStart
+
 Write-Host "Restarting`n" -ForegroundColor Red
 
 # restart
@@ -972,6 +993,8 @@ if ($global:CullewieTrustedFailed -or $global:CullewieTrustedBroken) { exit 1 }
 $ServicesOff = Set-ServiceStartInText $ServicesOff (Get-AppsServiceStart $Apps)
 # the script a held TrustedInstaller step queues its command for (Add-TrustedLater above); it stays in this release
 $ServicesOff = $ServicesOff.Replace('__CULLEWIE_TRUSTED_LATER__', (Join-Path $PSScriptRoot 'Trusted-Later.ps1').Replace("'", "''"))
+# the result log functions it loads (Results.ps1); they stay in this release too
+$ServicesOff = $ServicesOff.Replace('__CULLEWIE_RESULTS__', (Join-Path $PSScriptRoot 'Results.ps1').Replace("'", "''"))
 
 # dependency check: a service left on must not depend on one this list turns off (e.g. SENS needs EventSystem).
 # Stops before safe mode is turned on, so nothing has changed yet.

@@ -25,6 +25,11 @@ param([switch]$DryRun, [ValidateSet('off', 'store', 'xbox')][string]$Apps = 'off
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
+# result log (Results.ps1, results.log): every registry write and .reg import read back, every cmd call with its exit
+# code, each TrustedInstaller command's errors, and at the end every error this script hid
+$global:CullewieResultsSource = 'Tweaks'
+. (Join-Path $PSScriptRoot 'Results.ps1')
+$resultsErrorStart = $Error.Count
 $log = Join-Path $env:ProgramData 'Cullewie\Work\bloatware-dryrun.txt'
 New-Item -ItemType Directory -Path (Split-Path $log) -Force | Out-Null
 if ($DryRun) { Set-Content -Path $log -Value "Dry run $(Get-Date -Format s)" -Encoding UTF8 }
@@ -82,18 +87,22 @@ if ($Apps -eq 'off') { $removeApps += 'Microsoft.WindowsStore', 'Microsoft.Store
 $installed = @(Get-AppxPackage -AllUsers | Where-Object { $removeApps -contains $_.Name -and @($_.PackageUserInformation | Where-Object { $_.InstallState -eq 'Installed' }).Count })
 foreach ($name in $removeApps) {
     $app = $installed | Where-Object { $_.Name -eq $name } | Select-Object -First 1
-    if (-not $app) { Write-Host "  ok    $name (already removed)" -ForegroundColor DarkGray; continue }
+    if (-not $app) { Write-Host "  ok    $name (already removed)" -ForegroundColor DarkGray; if (-not $DryRun) { Write-Result 'OK' "app $name" 'not installed' }; continue }
     Write-Plan 'app' $name
     $removedInventory.apps += $name
     if ($DryRun) { continue }
     $app | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
     $left = @(Get-AppxPackage -AllUsers $name | Where-Object { @($_.PackageUserInformation | Where-Object { $_.InstallState -eq 'Installed' }).Count })
-    if ($left.Count) { Write-Host "  FAIL  $name (still installed)" -ForegroundColor Red } else { Write-Host "  ok    $name (removed)" -ForegroundColor Green }
+    if ($left.Count) { Write-Host "  FAIL  $name (still installed)" -ForegroundColor Red; Write-Result 'FAIL' "app $name" 'still installed' } else { Write-Host "  ok    $name (removed)" -ForegroundColor Green; Write-Result 'OK' "app $name" 'removed' }
 }
 # stop Windows from installing them again for new accounts
 foreach ($app in Get-AppxProvisionedPackage -Online | Where-Object { $removeApps -contains $_.DisplayName }) {
     Write-Plan 'provisioned' $app.DisplayName
-    if (-not $DryRun) { $app | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null }
+    if (-not $DryRun) {
+        $app | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null
+        $still = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.PackageName -eq $app.PackageName }).Count
+        Write-Result $(if ($still) { 'FAIL' } else { 'OK' }) "provisioned $($app.DisplayName)" $(if ($still) { 'still provisioned' } else { 'removed' })
+    }
 }
 
 Write-Host 'Removing optional capabilities...'
@@ -106,7 +115,11 @@ foreach ($cap in Get-WindowsCapability -Online | Where-Object { $_.State -eq 'In
     if (-not ($removeCapabilities | Where-Object { $name -like $_ })) { continue }
     Write-Plan 'capability' $name
     $removedInventory.capabilities += $name
-    if (-not $DryRun) { try { Remove-WindowsCapability -Online -Name $name -ErrorAction Stop | Out-Null } catch { } }
+    if (-not $DryRun) {
+        try { Remove-WindowsCapability -Online -Name $name -ErrorAction Stop | Out-Null } catch { }
+        $state = [string](Get-WindowsCapability -Online -Name $name -ErrorAction SilentlyContinue).State
+        Write-Result $(if ($state -eq 'Installed') { 'FAIL' } else { 'OK' }) "capability $name" "state $state"
+    }
 }
 
 Write-Host 'Turning off legacy features...'
@@ -119,7 +132,11 @@ foreach ($feature in Get-WindowsOptionalFeature -Online | Where-Object { $_.Stat
     $name = $feature.FeatureName
     Write-Plan 'feature' $name
     $removedInventory.features += $name
-    if (-not $DryRun) { try { Disable-WindowsOptionalFeature -Online -FeatureName $name -NoRestart -WarningAction SilentlyContinue -ErrorAction Stop | Out-Null } catch { } }
+    if (-not $DryRun) {
+        try { Disable-WindowsOptionalFeature -Online -FeatureName $name -NoRestart -WarningAction SilentlyContinue -ErrorAction Stop | Out-Null } catch { }
+        $state = [string](Get-WindowsOptionalFeature -Online -FeatureName $name -ErrorAction SilentlyContinue).State
+        Write-Result $(if ($state -eq 'Enabled') { 'FAIL' } else { 'OK' }) "feature $name" "state $state"
+    }
 }
 
 Write-Host 'Removing legacy apps...'
@@ -127,7 +144,11 @@ $uninstall = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
 function Remove-MsiProduct([string]$Like) {
     foreach ($p in Get-ItemProperty $uninstall -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like $Like }) {
         Write-Plan 'program' $p.DisplayName
-        if (-not $DryRun) { Start-Process 'msiexec.exe' -ArgumentList "/x $($p.PSChildName) /qn /norestart" -Wait -NoNewWindow }
+        if (-not $DryRun) {
+            $m = Start-Process 'msiexec.exe' -ArgumentList "/x $($p.PSChildName) /qn /norestart" -Wait -NoNewWindow -PassThru
+            # 0 done, 3010 done after a restart
+            Write-Result $(if ($m.ExitCode -in 0, 3010) { 'OK' } else { 'FAIL' }) "program $($p.DisplayName)" "msiexec exit $($m.ExitCode)"
+        }
     }
 }
 if ($Apps -ne 'xbox' -and @(Get-ItemProperty $uninstall -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*Microsoft GameInput*' }).Count) { $removedInventory.programs += 'GameInput' }
@@ -230,6 +251,7 @@ function Set-Reg {
     } else {
         Set-ItemProperty -Path $Path -Name $Name -Type $Type -Value $Value -ErrorAction SilentlyContinue
     }
+    Test-RegValue $Path $Name $Value
 }
 # drops one [key] block (its header and value lines, up to the blank line after it) from .reg text
 function Remove-RegKeyBlock([string]$Text, [string]$Key) {
@@ -463,6 +485,12 @@ Disable-MMAgent -MemoryCompression -ErrorAction SilentlyContinue | Out-Null
 Write-Host "Visual C++ runtimes"
 foreach ($id in "Microsoft.VCRedist.2015+.x64","Microsoft.VCRedist.2015+.x86") {
     winget install --id $id --exact --silent --accept-package-agreements --accept-source-agreements >$null 2>&1
+    $code = $LASTEXITCODE
+    # winget's own code, then whether Windows lists the runtime as installed (x64 / x86 uninstall entries)
+    $arch = if ($id -like '*x64') { 'x64' } else { 'x86' }
+    $have = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.DisplayName -match "Visual C\+\+ 20(15|17|19|22).*\($arch\)" } | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" })
+    if ($have) { Write-Result 'OK' "winget $id" "winget exit $code; installed: $($have -join '; ')" } else { Write-Result 'FAIL' "winget $id" "winget exit $code; not in the installed programs" }
 }
 
 # Only the temp folders on the system drive. No Disk Cleanup (cleanmgr /sagerun): it always scans every drive,
@@ -500,6 +528,7 @@ function Add-TrustedLater([string]$Command) {
     try {
         New-Item -ItemType Directory -Path $later -Force -ErrorAction Stop | Out-Null
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Trusted-Later.ps1') -Destination (Join-Path $later 'Trusted-Later.ps1') -Force -ErrorAction Stop
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Results.ps1') -Destination (Join-Path $later 'Results.ps1') -Force -ErrorAction SilentlyContinue
         $global:CullewieTrustedLaterN++
         $name = '{0:yyyyMMddHHmmss}-{1:d3}.cmd.ps1' -f (Get-Date), $global:CullewieTrustedLaterN
         Set-Content -LiteralPath (Join-Path $later $name) -Value $Command -Encoding UTF8 -ErrorAction Stop
@@ -509,9 +538,11 @@ function Add-TrustedLater([string]$Command) {
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
         Register-ScheduledTask -TaskName 'cullewie-trusted-later' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
         Write-Host "TrustedInstaller is not free now (Windows is changing components); this part runs after the restart. ($(Get-TrustedState))" -ForegroundColor DarkGray
+        Write-Result 'INFO' ('trusted: ' + (($Command -replace '\s+', ' ').Trim())) 'queued for after the restart (trusted-later results follow then)'
     }
     catch {
         Write-Host "TrustedInstaller is not free now, and this part could not be queued for after the restart: $($_.Exception.Message)" -ForegroundColor Yellow
+        Write-Result 'FAIL' ('trusted: ' + (($Command -replace '\s+', ' ').Trim())) "not run and not queued: $($_.Exception.Message)"
         $global:CullewieTrustedFailed = $true
     }
 }
@@ -535,7 +566,8 @@ function Run-Trusted([string]$Command) {
         if ((Get-Date) -gt $deadline) { Write-Host 'TrustedInstaller stayed busy with Windows servicing.' -ForegroundColor Yellow; $global:CullewieTrustedBusy = $true; Add-TrustedLater $Command; return }
         Start-Sleep -Seconds 2
     }
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("$Command`nSet-Content -LiteralPath '$done' -Value ok"))
+    # the command reports its own errors and exit code into $done (Get-TrustedCommand, Results.ps1)
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-TrustedCommand $Command $done (Join-Path $PSScriptRoot 'Results.ps1'))))
     try {
         sc.exe config TrustedInstaller binPath= "cmd.exe /c powershell.exe -NoProfile -EncodedCommand $encoded" | Out-Null
         sc.exe start TrustedInstaller | Out-Null
@@ -554,6 +586,7 @@ function Run-Trusted([string]$Command) {
         Write-Host "TrustedInstaller path was NOT restored. Run as admin: sc.exe config TrustedInstaller binPath= `"$default`"" -ForegroundColor Red
         $global:CullewieTrustedBroken = $true
     }
+    Write-TrustedResult $Command $done
     if (Test-Path -LiteralPath $done) { Remove-Item -LiteralPath $done -Force }
     else { Write-Host 'A TrustedInstaller step did not finish in time; it may not be applied.' -ForegroundColor Yellow; $global:CullewieTrustedFailed = $true }
 }
@@ -561,6 +594,7 @@ function Import-Reg([string]$Name, [string]$Content) {
     $file = Join-Path $work "$Name.reg"
     Set-Content -Path $file -Value $Content -Force
     Start-Process -Wait regedit.exe -ArgumentList "/S `"$file`"" -WindowStyle Hidden
+    Test-RegText $Name $Content
 }
 # settings.dat of a Store app is a registry hive; load it, import, unload
 function Import-AppSettings([string]$SettingsDat, [string]$Name, [string]$Content) {
@@ -570,15 +604,16 @@ function Import-AppSettings([string]$SettingsDat, [string]$Name, [string]$Conten
     reg load 'HKLM\Settings' $SettingsDat 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) {
         reg import $file 2>$null | Out-Null
+        Write-Result $(if ($LASTEXITCODE -eq 0) { 'OK' } else { 'FAIL' }) "app settings $Name" "reg import exit $LASTEXITCODE"
         # an unload that fails leaves the app's settings locked until restart (for Client.CBS: Start and search), so retry and say so
         for ($i = 0; $i -lt 5; $i++) {
             [gc]::Collect(); Start-Sleep -Seconds 2
             cmd /c "reg unload HKLM\Settings >nul 2>&1"
             if ($LASTEXITCODE -eq 0) { break }
         }
-        if ($LASTEXITCODE -ne 0) { Write-Host "  ${Name}: settings file still loaded; restart Windows before using this app." -ForegroundColor Yellow }
+        if ($LASTEXITCODE -ne 0) { Write-Host "  ${Name}: settings file still loaded; restart Windows before using this app." -ForegroundColor Yellow; Write-Result 'FAIL' "app settings $Name" 'settings file still loaded (unload failed)' }
     }
-    else { Write-Host "  ${Name}: settings file is in use, skipped (close the app and run Tweaks again)." -ForegroundColor Yellow }
+    else { Write-Host "  ${Name}: settings file is in use, skipped (close the app and run Tweaks again)." -ForegroundColor Yellow; Write-Result 'FAIL' "app settings $Name" 'settings file in use, not imported' }
 }
 
 # only the Game Bar overlay goes; the Xbox app and Gaming Services (Game Pass games) stay. -Apps xbox keeps the Game Bar.
@@ -1763,6 +1798,8 @@ if ($Apps -eq 'xbox') {
     Run-Trusted "reg add `"HKLM\SOFTWARE\Microsoft\WindowsRuntime\ActivatableClassId\Windows.Gaming.GameBar.PresenceServer.Internal.PresenceWriter`" /v `"ActivationType`" /t REG_DWORD /d `"1`" /f"
 }
 
+# every error this run hid (-ErrorAction SilentlyContinue included), with its script line, into results.log
+Write-ErrorResults $resultsErrorStart
 # non-zero when a critical step failed (TrustedInstaller path not restored), so the Launcher shows it
 if ($global:CullewieTrustedBroken -or $global:CullewieTrustedFailed) { exit 1 }
 exit 0
