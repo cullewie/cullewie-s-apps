@@ -66,10 +66,10 @@ function Test-RegValue([string]$Path, [string]$Name, $Expected, [string]$Label =
         elseif ($Expected -is [byte[]] -or $have -is [byte[]]) { $ok = ((Format-RegData $have) -eq (Format-RegData ([byte[]]$Expected))) }
         elseif ($Expected -is [string[]] -or $have -is [string[]]) { $ok = ((Format-RegData $have) -eq (Format-RegData ([string[]]$Expected))) }
         elseif ($have -is [int] -or $have -is [long]) {
-            $h = if ($have -is [int]) { [uint64]([uint32]([int64]$have -band 0xFFFFFFFF)) } else { [uint64]([BitConverter]::ToUInt64([BitConverter]::GetBytes([int64]$have), 0)) }
+            $h = if ($have -is [int]) { [uint64]([uint32]([int64]$have -band [int64]4294967295)) } else { [uint64]([BitConverter]::ToUInt64([BitConverter]::GetBytes([int64]$have), 0)) }
             # a negative DWord asked for (-1) is stored as its unsigned form (4294967295)
             $e = $null
-            try { $n = [int64]$Expected; $e = if ($n -lt 0 -and $have -is [int]) { [uint64]($n -band 0xFFFFFFFF) } elseif ($n -lt 0) { [BitConverter]::ToUInt64([BitConverter]::GetBytes($n), 0) } else { [uint64]$n } } catch { }
+            try { $n = [int64]$Expected; $e = if ($n -lt 0 -and $have -is [int]) { [uint64]($n -band [int64]4294967295) } elseif ($n -lt 0) { [BitConverter]::ToUInt64([BitConverter]::GetBytes($n), 0) } else { [uint64]$n } } catch { }
             $ok = if ($null -ne $e) { $h -eq $e } else { [string]$have -eq [string]$Expected }
         }
         else { $ok = ([string]$have -eq [string]$Expected) }
@@ -133,7 +133,7 @@ function Test-RegText([string]$Label, [string]$Text) {
             $match = $false
             if ($null -eq $want) { $match = ($null -eq $have) }
             elseif ($null -eq $have) { $match = $false }
-            elseif ($have -is [int]) { $match = ([uint64]([uint32]([int64]$have -band 0xFFFFFFFF)) -eq $want) }
+            elseif ($have -is [int]) { $match = ([uint64]([uint32]([int64]$have -band [int64]4294967295)) -eq $want) }
             elseif ($have -is [long]) { $match = ([BitConverter]::ToUInt64([BitConverter]::GetBytes([int64]$have), 0) -eq $want) }
             else { $match = ((Format-RegData $have) -eq (Format-RegData $want)) }
             if ($match) { $ok++ }

@@ -123,8 +123,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Results.ps1",
-                      "size":  15879,
-                      "sha256":  "9ccf8358c079769134cb9a65c065bff5e3871b7dc60074705c8a2a55433b8c57"
+                      "size":  15900,
+                      "sha256":  "97d9c1d882450ca15f96cb5b566ab7ecf021aedd7a8e731d7b70067f35c2929c"
                   },
                   {
                       "path":  "Scripts/Windows/Services.ps1",
@@ -148,8 +148,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Tweaks.ps1",
-                      "size":  98932,
-                      "sha256":  "87488eb22e42648f2edfd9380fb68acc39c0aaea65132ba3a92802be7bb12a92"
+                      "size":  98938,
+                      "sha256":  "ccbc55b9f6c229628bbdbb2b825e385afc6489a30b2a3a8d4ecbcd4644a409d6"
                   },
                   {
                       "path":  "Scripts/Windows/Vanilla.ps1",

@@ -489,7 +489,7 @@ foreach ($id in "Microsoft.VCRedist.2015+.x64","Microsoft.VCRedist.2015+.x86") {
     # winget's own code, then whether Windows lists the runtime as installed (x64 / x86 uninstall entries)
     $arch = if ($id -like '*x64') { 'x64' } else { 'x86' }
     $have = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-        Where-Object { $_.DisplayName -match "Visual C\+\+ 20(15|17|19|22).*\($arch\)" } | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" })
+        Where-Object { $_.DisplayName -match "Visual C\+\+ (20(15|17|19|22)|v14).*\($arch\)" } | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" })
     if ($have) { Write-Result 'OK' "winget $id" "winget exit $code; installed: $($have -join '; ')" } else { Write-Result 'FAIL' "winget $id" "winget exit $code; not in the installed programs" }
 }
 
