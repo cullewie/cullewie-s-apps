@@ -371,6 +371,9 @@ $consentPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccess
 foreach ($store in "location","userNotificationListener","userAccountInformation","contacts","appointments","phoneCall","phoneCallHistory","email","chat","radios","appDiagnostics") {
     Set-Reg -Path "$consentPath\$store" -Name "Value" -Type "String" -Value "Deny"
 }
+# Snipping Tool's borderless capture: Windows asks for it, and the question cannot show while ConsentUxUserSvc is off,
+# so Win+Shift+S never opens. Allowed up front, for Snipping Tool only.
+Set-Reg -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" -Name "Value" -Type "String" -Value "Allow"
 # background apps off for all apps (not with -Apps: Store and Xbox downloads and sign-in run in the background)
 if ($Apps -eq 'off') {
     Set-Reg -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications" -Name "GlobalUserDisabled" -Value 1
