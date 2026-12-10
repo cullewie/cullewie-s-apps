@@ -7,8 +7,9 @@
 #     winget. -Apps store or xbox keep the Store and winget (Store-Xbox.ps1 installs winget again). WSL/Hyper-V are kept.
 #     Also removed: Microsoft GameInput, the Game Bar overlay, Copilot, Widgets, OneDrive, Windows Hello Face,
 #     Update Health Tools.
-#  2. General tweaks: privacy, telemetry, Explorer, game settings, Nagle, MSI mode (GPU, network, USB), HDCP, memory
-#     compression, Visual C++ runtimes. System Restore is turned off so Windows never creates restore points.
+#  2. General tweaks: privacy, telemetry, Explorer, game settings, Nagle, MSI mode, high interrupt priority (GPU,
+#     network, USB), HDCP, memory compression, Visual C++ runtimes. System Restore is turned off so Windows never
+#     creates restore points.
 #     BitLocker is turned off (the system drive is decrypted).
 #  3. Extra settings: Game Bar off, new Start menu, Edge kept (WebView2 draws the Start search box), Notepad, Control
 #     Panel and Settings options, audio Enhancements tab, device and network power saving/wake off (keyboard and mouse
@@ -440,11 +441,14 @@ foreach ($gpu in Get-PnpDevice -Class Display -ErrorAction SilentlyContinue) {
     Set-Reg -Path "HKLM:\SYSTEM\CurrentControlSet\Enum\$($gpu.InstanceId)\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties" -Name "MSISupported" -Value 1
 }
 # Network adapters and USB controllers (PCI only): MSI mode only where the driver already has the MSI key (a driver
-# without MSI support is never forced into it)
-Write-Host "Network and USB: MSI mode on"
-foreach ($device in Get-PnpDevice -Class Net, USB -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'PCI\*' }) {
-    $msi = "HKLM:\SYSTEM\CurrentControlSet\Enum\$($device.InstanceId)\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties"
-    if (Test-Path $msi) { Set-Reg -Path $msi -Name "MSISupported" -Value 1 }
+# without MSI support is never forced into it). DevicePriority 3 = high interrupt priority, for these and the GPU.
+Write-Host "Network and USB: MSI mode on; GPU, network and USB: interrupt priority high"
+foreach ($device in Get-PnpDevice -Class Display, Net, USB -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'PCI\*' }) {
+    $interrupts = "HKLM:\SYSTEM\CurrentControlSet\Enum\$($device.InstanceId)\Device Parameters\Interrupt Management"
+    if ($device.Class -ne 'Display' -and (Test-Path "$interrupts\MessageSignaledInterruptProperties")) {
+        Set-Reg -Path "$interrupts\MessageSignaledInterruptProperties" -Name "MSISupported" -Value 1
+    }
+    Set-Reg -Path "$interrupts\Affinity Policy" -Name "DevicePriority" -Value 3
 }
 # HDCP off: protected video (for example Netflix in 4K) may refuse to play
 Get-ChildItem "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}" -ErrorAction SilentlyContinue |
