@@ -83,8 +83,8 @@
                   },
                   {
                       "path":  "Scripts/GPU/Display-Options.ps1",
-                      "size":  17494,
-                      "sha256":  "e7a863bd675d286b8294d26127c8219298d79677bf235224d509862186798177"
+                      "size":  17653,
+                      "sha256":  "36b087f1c282a3671f277b0a6e5fe1087895cc71adcac293ba6bf6f4a27b01ee"
                   },
                   {
                       "path":  "Scripts/GPU/NVIDIA/Driver.ps1",

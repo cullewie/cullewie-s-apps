@@ -134,7 +134,9 @@ public static class DisplayOptions {
                 for (int a = 0; a < count; a++) {
                     IntPtr p = new IntPtr(buf.ToInt64() + (long)a * ADAPTERINFO_SIZE);
                     int index = Marshal.ReadInt32(p, INDEX_OFFSET);
-                    if (Marshal.ReadInt32(p, VENDOR_OFFSET) != 0x1002 || Marshal.ReadInt32(p, PRESENT_OFFSET) == 0) continue;
+                    // ADL gives the PCI vendor id as the decimal number 1002 (0x3EA), not 0x1002
+                    int vendor = Marshal.ReadInt32(p, VENDOR_OFFSET);
+                    if ((vendor != 1002 && vendor != 0x1002) || Marshal.ReadInt32(p, PRESENT_OFFSET) == 0) continue;
                     int displays; IntPtr dinfo;
                     if (ADL2_Display_DisplayInfo_Get(ctx, index, out displays, out dinfo, 0) != 0 || dinfo == IntPtr.Zero) continue;
                     try {
