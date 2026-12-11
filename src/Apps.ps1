@@ -5,7 +5,7 @@
 #   -Auto                opened by the setup (cullewie-s-progress) at its end: the same list, optional; nothing starts
 #                        by itself: Kur installs the picked apps, Geç (or closing the window) skips them
 #   -Demo                the page plays the install through by itself; nothing is downloaded or installed
-# The Ekran ayarları button (always there; it opens something only with an NVIDIA card, not in -Resume) opens the
+# The Ekran ayarları button (always there; it opens something only with an NVIDIA or AMD card, not in -Resume) opens the
 # setup's display screen: Web.ps1 -Display from the newest setup release (C:\ProgramData\Cullewie\Releases), the same
 # screen as the setup's last step. The Bilgisayar button shows this PC: hardware, BIOS, what the setup set (PcInfo.ps1).
 #   -Resume              the sign-in after an NVIDIA update's safe mode (task cullewie-nvidia): installs the new driver
@@ -70,14 +70,16 @@ function Read-Out([string]$Path) {
     }
     catch { '' }
 }
-# the setup's Web.ps1 that has -Display, from the newest release; $null with no NVIDIA card (the screen talks to the
-# NVIDIA driver) or no such release
+# the setup's Web.ps1 that has -Display, from the newest release; $null with no NVIDIA or AMD card (the screen talks to
+# the card's driver) or no such release. An AMD card needs a release whose display step knows AMD (Initialize-AmdDisplay)
 function Get-DisplayPage {
-    if (-not (Test-Path -LiteralPath "$env:SystemRoot\System32\nvapi64.dll")) { return $null }
-    if (-not @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { [string]$_.PNPDeviceID -like 'PCI\VEN_10DE&*' }).Count) { return $null }
+    $ids = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.PNPDeviceID })
+    $pattern = if (($ids -like 'PCI\VEN_10DE&*').Count -and (Test-Path -LiteralPath "$env:SystemRoot\System32\nvapi64.dll")) { '\[switch\]\$Display' }
+        elseif (($ids -like 'PCI\VEN_1002&*').Count -and (Test-Path -LiteralPath "$env:SystemRoot\System32\atiadlxx.dll")) { 'function Initialize-AmdDisplay' }
+        else { return $null }
     Get-ChildItem -LiteralPath (Join-Path $env:ProgramData 'Cullewie\Releases') -Directory -ErrorAction SilentlyContinue |
         Sort-Object CreationTime -Descending | ForEach-Object { Join-Path $_.FullName 'Web.ps1' } |
-        Where-Object { (Test-Path -LiteralPath $_) -and (Select-String -LiteralPath $_ -Pattern '\[switch\]\$Display' -Quiet) } | Select-Object -First 1
+        Where-Object { (Test-Path -LiteralPath $_) -and (Select-String -LiteralPath $_ -Pattern $pattern -Quiet) } | Select-Object -First 1
 }
 # the JSON line of -List / -Check
 function Get-ListFrom([string]$Text) {

@@ -162,7 +162,9 @@ function Get-EkMonitor {
     }
     catch { }
     try {
-        $vc = Get-CimInstance Win32_VideoController | Where-Object { $_.PNPDeviceID -like 'PCI\VEN_10DE&*' -and $_.CurrentHorizontalResolution } | Select-Object -First 1
+        # the NVIDIA card's mode, else the AMD card's (Web.ps1's display step works with both)
+        $vc = @(Get-CimInstance Win32_VideoController | Where-Object { $_.PNPDeviceID -match '^PCI\\VEN_(10DE|1002)&' -and $_.CurrentHorizontalResolution }) |
+            Sort-Object { $_.PNPDeviceID -notlike 'PCI\VEN_10DE&*' } | Select-Object -First 1
         if ($vc) { $m.Mode = "$($vc.CurrentHorizontalResolution) × $($vc.CurrentVerticalResolution) · $($vc.CurrentRefreshRate) Hz" }
     }
     catch { }

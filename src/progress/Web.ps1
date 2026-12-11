@@ -189,8 +189,9 @@ function Update-Live {
     Send-Run $rows (Get-NewLogLines $state.RunningLog) $run $phase $banner $groups
 }
 
-# ---------- the display step (NVIDIA) ----------
+# ---------- the display step (NVIDIA: NVAPI, Ekran.ps1; AMD: ADL, below) ----------
 function Initialize-Display {
+    if ($script:Gpu -eq 'amd') { return (Initialize-AmdDisplay) }
     $ok = [bool](Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like 'PCI\VEN_10DE&*' }) -and (Test-Path "$env:SystemRoot\System32\nvapi64.dll")
     if (-not $ok) { return $false }
     try { . (Join-Path $PSScriptRoot 'Scripts\App\Vibrance.ps1') } catch { return $false }
@@ -204,17 +205,20 @@ function Invoke-Display($d) {
     if ($w.Mode -lt 0 -or $w.Mode -gt 3) { $w.Mode = $script:EkSaved.Mode }
     if ($w.Mode -eq 3) { $w.Who = 'GPU' }
     $problems = @()
-    $scaling = $script:EkHas.Scaling -and (Test-EkScalingChanged $w)
-    if ($scaling) { $r = try { Write-EkScaling $w } catch { $_.Exception.Message }; if ($r) { $problems += $r; $scaling = $false } }
-    $color = $script:EkHas.Color -and ((Test-EkDiff $w $script:EkSaved 'B') -or (Test-EkDiff $w $script:EkSaved 'C') -or (Test-EkDiff $w $script:EkSaved 'G'))
-    if ($color) {
-        try { Write-EkColor $w; Restart-Service -Name $EkColorService -Force -ErrorAction Stop } catch { $problems += 'Renk ayarları uygulanamadı.' }
+    if ($script:Gpu -eq 'amd') { $problems = @(Invoke-AmdDisplay $w) }
+    else {
+        $scaling = $script:EkHas.Scaling -and (Test-EkScalingChanged $w)
+        if ($scaling) { $r = try { Write-EkScaling $w } catch { $_.Exception.Message }; if ($r) { $problems += $r; $scaling = $false } }
+        $color = $script:EkHas.Color -and ((Test-EkDiff $w $script:EkSaved 'B') -or (Test-EkDiff $w $script:EkSaved 'C') -or (Test-EkDiff $w $script:EkSaved 'G'))
+        if ($color) {
+            try { Write-EkColor $w; Restart-Service -Name $EkColorService -Force -ErrorAction Stop } catch { $problems += 'Renk ayarları uygulanamadı.' }
+        }
+        # the service restart may bring back an older vibrance, so it is set after it
+        if ($script:EkHas.Vibrance -and ((Test-EkDiff $w $script:EkSaved 'V') -or $color)) {
+            try { if ([NvPanel]::SetVibrance([int]$w.V) -ne 0) { $problems += 'Dijital canlılık ayarlanamadı.' } else { Save-EkVibranceTask ([int]$w.V) } } catch { $problems += 'Dijital canlılık ayarlanamadı.' }
+        }
+        $script:EkReadBack = Read-EkState
     }
-    # the service restart may bring back an older vibrance, so it is set after it
-    if ($script:EkHas.Vibrance -and ((Test-EkDiff $w $script:EkSaved 'V') -or $color)) {
-        try { if ([NvPanel]::SetVibrance([int]$w.V) -ne 0) { $problems += 'Dijital canlılık ayarlanamadı.' } else { Save-EkVibranceTask ([int]$w.V) } } catch { $problems += 'Dijital canlılık ayarlanamadı.' }
-    }
-    $script:EkReadBack = Read-EkState
     $script:DisplayNote = if ($problems.Count) { ($problems -join ' ') + " cullewie's apps'teki Ekran ayarları ile yeniden deneyebilirsin." } else { '' }
     # the new settings stay as applied: no keep-or-undo question (the user does not want one)
     $script:EkSaved = $script:EkReadBack
@@ -225,12 +229,179 @@ function Invoke-Display($d) {
     }
     Start-AppsThen { Send-Summary }
 }
+
+# ---------- the display step on AMD: AMD Software's own settings through ADL (Scripts\App\AmdPanel.ps1) ----------
+#   scaling   GPU scaling on or off (who scales); with the GPU scaling, the scaling mode (ADL expansion mode: 2 aspect
+#             ratio, 1 full panel, 0 center) or integer scaling (display property 12)
+#   colour    Display Color: brightness, contrast, saturation in the driver's own range (read from the driver). The
+#             page's default is the driver's default and its ends the driver's ends: brightness and contrast 0..100 %
+#             with 50 = default, saturation 0..200 with 100 = default
+# Every write is flushed (ADL2_Flush_Driver_Data keeps it after a restart) and read back; a sign-in task sets the
+# colours again, as for NVIDIA's vibrance. Each call and its return code goes to the result log (results.log).
+$AmdModeOf = @{ 0 = 2; 1 = 1; 2 = 0 }   # page mode -> ADL expansion mode
+$AmdModeFrom = @{ 2 = 0; 1 = 1; 0 = 2 }
+# key, ADL_DISPLAY_COLOR_* type, the page's top, the page's default, name in the log, name for the user
+$AmdColors = @(@('B', 1, 100.0, 50.0, 'brightness', 'Aydınlık'), @('C', 2, 100.0, 50.0, 'contrast', 'Kontrast'), @('V', 4, 200.0, 100.0, 'saturation', 'Renk doygunluğu'))
+# one line in the setup's result log (Results.ps1's format: time, source, state, what, detail)
+function Write-DisplayResult([string]$State, [string]$What, [string]$Detail = '') {
+    try {
+        $log = Join-Path $env:ProgramData 'Cullewie\Work\results.log'
+        $dir = Split-Path $log
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        $line = "{0:yyyy-MM-ddTHH:mm:ss}`t{1}`t{2}`t{3}`t{4}" -f (Get-Date), 'display', $State, $What, $Detail
+        [IO.File]::AppendAllText($log, $line + "`r`n", (New-Object Text.UTF8Encoding($false)))
+    }
+    catch { }
+}
+# the page's percent -> the driver's value ($R: rc, current, default, min, max, step)
+function ConvertTo-AmdValue([double]$Ui, [double]$UiTop, [double]$UiDef, $R) {
+    $def = $R[2]; $min = $R[3]; $max = $R[4]; $step = [math]::Max(1, $R[5])
+    $v = if ($Ui -le $UiDef) { $min + ($def - $min) * $Ui / $UiDef } else { $def + ($max - $def) * ($Ui - $UiDef) / ($UiTop - $UiDef) }
+    $v = $min + [math]::Round(($v - $min) / $step) * $step
+    # [double] on both sides: [math]::Min(int, double) can pick Min(int, int) in PowerShell
+    [int][math]::Max([double]$min, [math]::Min([double]$max, [double]$v))
+}
+# the driver's value -> the page's whole percent
+function ConvertFrom-AmdValue([int]$V, [double]$UiTop, [double]$UiDef, $R) {
+    $def = $R[2]; $min = $R[3]; $max = $R[4]
+    $u = if ($V -le $def) { if ($def -gt $min) { $UiDef * ($V - $min) / ($def - $min) } else { $UiDef } }
+         else { if ($max -gt $def) { $UiDef + ($UiTop - $UiDef) * ($V - $def) / ($max - $def) } else { $UiDef } }
+    [double][math]::Round([math]::Max(0.0, [math]::Min([double]$UiTop, [double]$u)))
+}
+function Initialize-AmdDisplay {
+    $ok = [bool](Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like 'PCI\VEN_1002&*' }) -and (Test-Path "$env:SystemRoot\System32\atiadlxx.dll")
+    if (-not $ok) { Write-DisplayResult 'INFO' 'AMD display' 'no AMD card or no atiadlxx.dll'; return $false }
+    try {
+        . (Join-Path $PSScriptRoot 'Scripts\App\AmdPanel.ps1')
+        Write-DisplayResult 'INFO' 'AMD displays' ([AmdPanel]::Displays())
+    }
+    catch { Write-DisplayResult 'ERROR' 'AMD display' $_.Exception.Message; return $false }
+    $script:EkMonitorInfo = Get-EkMonitor
+    $script:EkSaved = Read-AmdState
+    $true
+}
+# everything as the driver has it now (the same fields as Read-EkState); the raw values go to the log
+function Read-AmdState {
+    $s = @{ Mode = 1; Who = 'GPU'; Code = -1; Override = $false; B = 50.0; C = 50.0; G = 1.0; V = 100.0 }
+    $script:EkHas = @{ Scaling = $false; Override = $false; Color = $false; Vibrance = $false }
+    $script:AmdRange = @{}
+    try {
+        $g = [AmdPanel]::GetGpuScaling()
+        $p = [AmdPanel]::GetProperty(1)
+        $i = [AmdPanel]::GetProperty(12)
+        Write-DisplayResult 'INFO' 'AMD scaling read' "GPU scaling rc $($g[0]) supported $($g[1]) on $($g[2]); expansion rc $($p[0]) mode $($p[1]) support $($p[2]) current $($p[3]); integer rc $($i[0]) value $($i[1]) support $($i[2]) current $($i[3])"
+        if ($g[0] -ge 0 -and $g[1] -ne 0) {
+            $s.Who = if ($g[2] -ne 0) { 'GPU' } else { 'Ekran' }
+            if ($p[0] -ge 0 -and $AmdModeFrom.ContainsKey($p[1])) { $s.Mode = $AmdModeFrom[$p[1]] }
+            # integer scaling: its on/off is read from iCurrent (the field ADL documents as the property's current value)
+            if ($i[0] -ge 0 -and $i[3] -eq 1 -and $s.Who -eq 'GPU') { $s.Mode = 3 }
+            $script:EkHas.Scaling = $true
+        }
+    }
+    catch { Write-DisplayResult 'ERROR' 'AMD scaling read' $_.Exception.Message }
+    foreach ($c in $AmdColors) {
+        try {
+            $r = [AmdPanel]::GetColor($c[1])
+            Write-DisplayResult 'INFO' "AMD $($c[4]) read" "rc $($r[0]) current $($r[1]) default $($r[2]) range $($r[3])..$($r[4]) step $($r[5])"
+            if ($r[0] -ge 0 -and $r[4] -gt $r[3]) { $script:AmdRange[$c[0]] = $r; $s[$c[0]] = ConvertFrom-AmdValue $r[1] $c[2] $c[3] $r }
+        }
+        catch { Write-DisplayResult 'ERROR' "AMD $($c[4]) read" $_.Exception.Message }
+    }
+    $script:EkHas.Color = $script:AmdRange.ContainsKey('B') -and $script:AmdRange.ContainsKey('C')
+    $script:EkHas.Vibrance = $script:AmdRange.ContainsKey('V')
+    $s
+}
+# one ADL write and its return code in the log; $true when the driver took it
+function Invoke-AmdWrite([string]$What, [scriptblock]$Call) {
+    $rc = try { & $Call } catch { Write-DisplayResult 'ERROR' $What $_.Exception.Message; return $false }
+    Write-DisplayResult $(if ($rc -ge 0) { 'OK' } else { 'FAIL' }) $What "rc $rc"
+    $rc -ge 0
+}
+# writes what the page picked; returns the problems (Turkish, for the summary)
+function Invoke-AmdDisplay($w) {
+    $problems = @()
+    $saved = $script:EkSaved
+    $wrote = $false
+    if ($script:EkHas.Scaling -and (Test-EkScalingChanged $w)) {
+        $wrote = $true
+        $ok = $true
+        # integer scaling off first when leaving it
+        if ($saved.Mode -eq 3 -and $w.Mode -ne 3) { $ok = (Invoke-AmdWrite 'AMD integer scaling off' { [AmdPanel]::SetProperty(12, 0) }) -and $ok }
+        if ($w.Who -eq 'GPU') {
+            # the scaling mode needs GPU scaling on, so that goes first
+            $ok = (Invoke-AmdWrite 'AMD GPU scaling on' { [AmdPanel]::SetGpuScaling(1) }) -and $ok
+            if ($w.Mode -eq 3) { $ok = (Invoke-AmdWrite 'AMD integer scaling on' { [AmdPanel]::SetProperty(12, 1) }) -and $ok }
+            else { $m = $AmdModeOf[$w.Mode]; $ok = (Invoke-AmdWrite "AMD scaling mode $m" { [AmdPanel]::SetProperty(1, $m) }) -and $ok }
+        }
+        else {
+            # the monitor scales: AMD keeps the mode for the next time GPU scaling is on, so it is written too (its
+            # result does not count), then GPU scaling off
+            $m = $AmdModeOf[$w.Mode]
+            [void](Invoke-AmdWrite "AMD scaling mode $m (kept for GPU scaling)" { [AmdPanel]::SetProperty(1, $m) })
+            $ok = (Invoke-AmdWrite 'AMD GPU scaling off' { [AmdPanel]::SetGpuScaling(0) }) -and $ok
+        }
+        if (-not $ok) { $problems += 'Sürücü ölçeklemeyi kabul etmedi.' }
+    }
+    $colorChanged = $false
+    foreach ($c in $AmdColors) {
+        $r = $script:AmdRange[$c[0]]
+        if (-not $r -or -not (Test-EkDiff $w $saved $c[0])) { continue }
+        $v = ConvertTo-AmdValue ([double]$w[$c[0]]) $c[2] $c[3] $r
+        $colorChanged = $true; $wrote = $true
+        if (-not (Invoke-AmdWrite "AMD $($c[4]) $($w[$c[0]]) % -> $v" { [AmdPanel]::SetColor($c[1], $v) })) { $problems += "$($c[5]) ayarlanamadı." }
+    }
+    if ($wrote) { [void](Invoke-AmdWrite 'AMD flush driver data' { [AmdPanel]::Flush() }) }
+    $script:EkReadBack = Read-AmdState
+    $back = $script:EkReadBack
+    # read back: the driver must have what was written
+    if ($script:EkHas.Scaling -and (Test-EkScalingChanged $w) -and -not ($problems -match 'ölçekleme')) {
+        $same = $back.Who -eq $w.Who -and ($w.Who -eq 'Ekran' -or $back.Mode -eq $w.Mode)
+        if (-not $same) {
+            Write-DisplayResult 'FAIL' 'AMD scaling read back' "wanted mode $($w.Mode) $($w.Who), driver has mode $($back.Mode) $($back.Who)"
+            $problems += 'Ölçekleme yazıldı ama sürücüden geri okununca farklı çıktı.'
+        }
+    }
+    foreach ($c in $AmdColors) {
+        if (-not $script:AmdRange[$c[0]] -or -not (Test-EkDiff $w $saved $c[0])) { continue }
+        if ([math]::Abs([double]$back[$c[0]] - [double]$w[$c[0]]) -gt 1) {
+            Write-DisplayResult 'FAIL' "AMD $($c[4]) read back" "wanted $($w[$c[0]]) %, driver has $($back[$c[0]]) %"
+            if (-not ($problems -match [regex]::Escape($c[5]))) { $problems += "$($c[5]) sürücüden geri okununca farklı çıktı." }
+        }
+    }
+    if ($colorChanged) {
+        try { Save-AmdColorTask } catch { Write-DisplayResult 'ERROR' 'AMD sign-in task' $_.Exception.Message; $problems += 'Renk ayarları uygulandı ama oturum açılışı görevi kurulamadı.' }
+    }
+    $problems
+}
+# the colours again at every sign-in (task cullewie-vibrance), in the driver's own values; not needed when all three
+# are the driver's defaults. Its script is a copy in a folder only administrators write (the task runs elevated)
+function Save-AmdColorTask {
+    Unregister-ScheduledTask -TaskName $EkVibranceTask -Confirm:$false -ErrorAction SilentlyContinue
+    $cur = @{}
+    foreach ($c in $AmdColors) { $r = [AmdPanel]::GetColor($c[1]); if ($r[0] -lt 0) { throw "ADL $($c[4]) read: $($r[0])" }; $cur[$c[0]] = $r }
+    if (@($cur.Values | Where-Object { $_[1] -ne $_[2] }).Count -eq 0) { Write-DisplayResult 'INFO' 'AMD sign-in task' 'all defaults, no task'; return }
+    $dir = Join-Path $env:ProgramData 'cullewie'
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $copy = Join-Path $dir 'AmdPanel.ps1'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Scripts\App\AmdPanel.ps1') -Destination $copy -Force
+    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    # -Name:value, so a negative brightness is never read as a parameter name
+    $values = "-Bright:$($cur.B[1]) -Contrast:$($cur.C[1]) -Saturation:$($cur.V[1])"
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$ps`" -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$copy`" -Reapply $values"
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+    Register-ScheduledTask -TaskName $EkVibranceTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    Write-DisplayResult 'OK' 'AMD sign-in task' $values
+}
 # the display screen's start values: this PC's monitor and what the driver uses now
 function Set-DisplayInit($Init) {
     $s = $script:EkSaved
     $Init.screen = 'display'
     $Init.mon = (@($script:EkMonitorInfo.Name, $script:EkMonitorInfo.Mode) | Where-Object { $_ }) -join ' · '
     $Init.disp = @{ mode = [int]$s.Mode; who = [string]$s.Who; b = [double]$s.B; c = [double]$s.C; g = [math]::Round([double]$s.G, 2); v = [double]$s.V }
+    # the page shows AMD Software's rows (no gamma, saturation 0..200) for an AMD card
+    $Init.gpu = $script:Gpu
 }
 function Send-Summary {
     $script:DoneShown = $true
@@ -359,8 +530,8 @@ $script:Timer.Add_Tick({ try { Update-Live } catch { } })
 function Send-Init {
     $init = @{ type = 'init'; demo = [bool]$Demo; specs = [object[]](Get-Specs) }
     if ($Display) {
-        # cullewie's apps shows the button only with an NVIDIA card; with no driver to talk to the window just closes
-        if ($script:Gpu -ne 'nvidia' -or -not (Initialize-Display)) { $win.Close(); return }
+        # cullewie's apps shows the button only with an NVIDIA or AMD card; with no driver to talk to the window just closes
+        if ($script:Gpu -notin 'nvidia', 'amd' -or -not (Initialize-Display)) { $win.Close(); return }
         Set-DisplayInit $init
         $init.alone = $true
         Send-Page $init
@@ -372,7 +543,7 @@ function Send-Init {
         try { . (Join-Path $PSScriptRoot 'Scripts\TestLog.ps1'); Save-BootEvents; Write-TestStep 'Ready' 'INFO' } catch { }
         }
         $script:Mode = 'full'; $script:Apps = Get-SavedApps; $init.mode = Get-PageMode
-        if ($script:Gpu -eq 'nvidia' -and (Initialize-Display)) { Set-DisplayInit $init }
+        if ($script:Gpu -in 'nvidia', 'amd' -and (Initialize-Display)) { Set-DisplayInit $init }
         else {
             # no display step: the apps window first, the summary after it
             $init.screen = 'done'; $init.groups = [object[]](Get-Groups)
@@ -434,7 +605,12 @@ $wv.Add_CoreWebView2InitializationCompleted({ param($s, $e)
                 'start' { if (-not $Demo) { Start-Setup 'allin' } }   # this copy runs only All-in
                 'display' { if ($TestLogs) { Invoke-Later { Start-AppsThen { Send-Summary } } 1500 } elseif (-not $Demo) { Invoke-Display $msg } }
                 'displayKeep' { if ($script:EkReadBack) { $script:EkSaved = $script:EkReadBack }; Send-Summary }
-                'displayUndo' { if (-not $TestLogs) { Undo-EkScaling }; $script:EkSaved = Read-EkState; Send-Summary }
+                'displayUndo' {
+                    # AMD: nothing to undo here (no keep-or-undo question); the driver's state is read again
+                    if ($script:Gpu -eq 'amd') { if (-not $TestLogs) { $script:EkSaved = Read-AmdState } }
+                    else { if (-not $TestLogs) { Undo-EkScaling }; $script:EkSaved = Read-EkState }
+                    Send-Summary
+                }
                 'finish' { Complete-Setup }
                 'close' { $win.Close() }
                 'min' { $win.WindowState = 'Minimized' }
