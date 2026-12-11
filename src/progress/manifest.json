@@ -7,14 +7,19 @@
                       "sha256":  "fa2bcf07e6402846c79f302277e3c5000b43b595f87de4ada28f12d53f2d5d1a"
                   },
                   {
+                      "path":  "Scripts/App/AmdPanel.ps1",
+                      "size":  9157,
+                      "sha256":  "07b7775c2e0d5a49bb20b7185fdd11c7532ea2f607d333464143b17194c6bfa7"
+                  },
+                  {
                       "path":  "Scripts/App/Core.ps1",
                       "size":  17714,
                       "sha256":  "dd799bcefacf9f087ad536eb0168aca81a394e7883f2d8f2ecf6d37904bddd3d"
                   },
                   {
                       "path":  "Scripts/App/Ekran.ps1",
-                      "size":  40811,
-                      "sha256":  "a347f415514cdce383eb5dedba5c436dc654617fd45dffc41168ce53533c1015"
+                      "size":  40991,
+                      "sha256":  "d301ce83384fd924a32d62b2d09701ebf2114cf3535f8fb13c7bd25307943b56"
                   },
                   {
                       "path":  "Scripts/App/Fx.cs",
@@ -38,8 +43,8 @@
                   },
                   {
                       "path":  "Scripts/App/web/bridge.js",
-                      "size":  11737,
-                      "sha256":  "e32bb96da9cc4bf5acc0e0ecce04f7e849e7222ad756bf22e03253216f0f132f"
+                      "size":  11895,
+                      "sha256":  "0d6780cecb421cfa912c476dcc5a7934156e040cd0d70f7767bb21b70e92d02e"
                   },
                   {
                       "path":  "Scripts/App/web/cullewie.ico",
@@ -48,8 +53,8 @@
                   },
                   {
                       "path":  "Scripts/App/web/index.html",
-                      "size":  190325,
-                      "sha256":  "9ecfc0dac08c2a1cb648e47e4b00457672c7e67f686dc14d70d272793da82de2"
+                      "size":  190778,
+                      "sha256":  "e802ce882e472e0b7239defe558a6249af3a38e6bf510b8363a075e2fe1839c5"
                   },
                   {
                       "path":  "Scripts/App/WebView2/Microsoft.Web.WebView2.Core.dll",
@@ -163,8 +168,8 @@
                   },
                   {
                       "path":  "Web.ps1",
-                      "size":  30546,
-                      "sha256":  "f633939648d3c75254a715a90dab76bd3c7bf6034cb7048b4bfb80da583a9648"
+                      "size":  42365,
+                      "sha256":  "c43914100541d9da4b68f1d5bb46f2e1dc19f4d0de10e7c57402dba48c1742a9"
                   }
               ]
 }

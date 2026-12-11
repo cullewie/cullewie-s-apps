@@ -82,13 +82,13 @@
     }
     $('pcbody').innerHTML = h || '<div class="aploading">Bu bilgisayar okunamadı.</div>';
   }
-  // the header: Bilgisayar and Ekran ayarları are always there (Ekran ayarları opens something only with an NVIDIA card)
+  // the header: Bilgisayar and Ekran ayarları are always there (Ekran ayarları opens something only with an NVIDIA or AMD card)
   function headButtons(extra) {
     $('apright').innerHTML = btn('appc', 'Bilgisayar') + btn('apdisp', 'Ekran ayarları') + extra;
     $('appc').onclick = pcOpen;
     $('apdisp').onclick = () => {
       const d = $('apdisp');
-      if (!R.display) { d.textContent = 'NVIDIA ekran kartı gerekli'; setTimeout(() => { d.textContent = 'Ekran ayarları'; }, 3000); return; }
+      if (!R.display) { d.textContent = 'NVIDIA ya da AMD ekran kartı gerekli'; setTimeout(() => { d.textContent = 'Ekran ayarları'; }, 3000); return; }
       d.disabled = true; d.textContent = 'Açılıyor…'; post({ cmd: 'display' });
       setTimeout(() => { d.disabled = apPhase === 'run'; d.textContent = 'Ekran ayarları'; }, 4000);
     };

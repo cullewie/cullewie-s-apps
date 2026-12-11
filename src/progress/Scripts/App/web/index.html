@@ -737,7 +737,12 @@ function summaryFor(m) {
 
 const $ = (id) => document.getElementById(id);
 const disp = { mode: 'Tam ekran', who: 'Ekran', b: 50, c: 50, g: 1, v: 50 };
-const ROWS = [['b', 'Aydınlık', 0, 100, 1, 50], ['c', 'Kontrast', 0, 100, 1, 50], ['g', 'Gama', 0.3, 2.8, 0.01, 1], ['v', 'Dijital canlılık', 0, 100, 1, 50]];
+const NV_ROWS = [['b', 'Aydınlık', 0, 100, 1, 50], ['c', 'Kontrast', 0, 100, 1, 50], ['g', 'Gama', 0.3, 2.8, 0.01, 1], ['v', 'Dijital canlılık', 0, 100, 1, 50]];
+// AMD Software's own Display Color: no gamma; saturation 0..200, 100 = the driver's default
+const AMD_ROWS = [['b', 'Aydınlık', 0, 100, 1, 50], ['c', 'Kontrast', 0, 100, 1, 50], ['v', 'Renk doygunluğu', 0, 200, 1, 100]];
+let ROWS = NV_ROWS;
+// an AMD card (Web.ps1 init gpu: 'amd'): its rows and defaults
+function useAmd() { ROWS = AMD_ROWS; disp.g = 1; disp.v = 100; TICK.v = [10, 2]; }
 const SCALE = [['En boy oranı', 'aspect', 'Görüntünün oranı korunur; kenarlarda siyah boşluk kalır.'], ['Tam ekran', 'full', 'Görüntü tüm ekranı doldurur; 4:3 oyunlar yatayda gerilir.'],
                ['Ölçekleme yok', 'none', 'Görüntü gerçek boyutunda, ekranın ortasında kalır.'], ['Tamsayı', 'int', 'Pikseller tam katlarla büyütülür.']];
 const fmt = (k, x) => k === 'g' ? x.toFixed(2) : '%' + Math.round(x);
@@ -826,7 +831,7 @@ function paintAsk() {
     paintDeco(row, k, p);
   }
   $('slhint').textContent = '− / +, tekerlek ya da sürükle · çift tık: varsayılan';
-  const fx = `brightness(${1 + (disp.b - 50) / 110}) contrast(${1 + (disp.c - 50) / 90}) saturate(${disp.v / 50}) brightness(${Math.pow(1 / disp.g, .35)})`;
+  const fx = `brightness(${1 + (disp.b - 50) / 110}) contrast(${1 + (disp.c - 50) / 90}) saturate(${disp.v / ROWS.find(r => r[0] === 'v')[5]}) brightness(${Math.pow(1 / disp.g, .35)})`;
   document.querySelectorAll('.askgrid .img').forEach(e => e.style.filter = fx);
 }
 function wireAsk() {
@@ -840,7 +845,7 @@ function wireAsk() {
     row.onwheel = (e) => { e.preventDefault(); set(disp[k] - Math.sign(e.deltaY) * st); };
     row.ondblclick = () => set(def);
   }
-  $('vdef').onclick = () => { Object.assign(disp, { mode: 'Tam ekran', who: 'Ekran', b: 50, c: 50, g: 1, v: 50 }); finishAsk(); };
+  $('vdef').onclick = () => { Object.assign(disp, { mode: 'Tam ekran', who: 'Ekran', b: 50, c: 50, g: 1, v: ROWS.find(r => r[0] === 'v')[5] }); finishAsk(); };
   $('cont').onclick = finishAsk;
   paintAsk();
 }

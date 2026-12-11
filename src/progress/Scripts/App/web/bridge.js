@@ -160,6 +160,8 @@ window.FAI = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#e05a4f
       if (m.last) $('footnote').dataset.last = m.last;
       if (m.mode) mode = m.mode;
       if (m.mon) window.MON = m.mon;
+      // an AMD card: AMD Software's rows and defaults, before the driver's values below
+      if (m.gpu === 'amd' && typeof useAmd === 'function') useAmd();
       if (m.disp) Object.assign(disp, { mode: SCALE[m.disp.mode] ? SCALE[m.disp.mode][0] : disp.mode, who: m.disp.who, b: m.disp.b, c: m.disp.c, g: m.disp.g, v: m.disp.v });
       if (m.groups) R.groups = m.groups;
       if (m.screen === 'display') R.display = true;
