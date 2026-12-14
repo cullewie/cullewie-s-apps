@@ -148,8 +148,8 @@
                   },
                   {
                       "path":  "Scripts/Windows/Tweaks.ps1",
-                      "size":  96004,
-                      "sha256":  "bfb0fddfc09dcc0f53415c7ca48137c4986a902439a9b2333c73a89e9c04ef34"
+                      "size":  99926,
+                      "sha256":  "fa4a76be30f8b90d9349921111ffbab61f7f87c554aefff0a5dfb3b9c8438608"
                   },
                   {
                       "path":  "Scripts/Windows/Vanilla.ps1",

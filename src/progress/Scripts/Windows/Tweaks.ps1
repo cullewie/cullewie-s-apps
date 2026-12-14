@@ -566,7 +566,8 @@ function Import-Reg([string]$Name, [string]$Content) {
     Start-Process -Wait regedit.exe -ArgumentList "/S `"$file`"" -WindowStyle Hidden
 }
 # settings.dat of a Store app is a registry hive; load it, import, unload
-function Import-AppSettings([string]$SettingsDat, [string]$Name, [string]$Content) {
+# -Later: a file that is in use is imported by a SYSTEM task at the next startup instead (Add-AppSettingsLater)
+function Import-AppSettings([string]$SettingsDat, [string]$Name, [string]$Content, [switch]$Later) {
     if (-not (Test-Path $SettingsDat)) { return }
     $file = Join-Path $work "$Name.reg"
     Set-Content -Path $file -Value $Content -Force
@@ -581,7 +582,64 @@ function Import-AppSettings([string]$SettingsDat, [string]$Name, [string]$Conten
         }
         if ($LASTEXITCODE -ne 0) { Write-Host "  ${Name}: settings file still loaded; restart Windows before using this app." -ForegroundColor Yellow }
     }
+    elseif ($Later) { Add-AppSettingsLater $SettingsDat $Name $file }
     else { Write-Host "  ${Name}: settings file is in use, skipped (close the app and run Tweaks again)." -ForegroundColor Yellow }
+}
+# Client.CBS (Start and search) keeps its settings.dat open while the user is signed in, so the import above always
+# fails there. A SYSTEM task imports it at the next startup, before sign-in, when nothing holds the file, and then
+# removes itself; it tries at up to 3 startups. What it did: Work\appsettings-later.log.
+function Add-AppSettingsLater([string]$SettingsDat, [string]$Name, [string]$RegFile) {
+    $later = Join-Path $work 'appsettings-later'
+    $task = "cullewie-appsettings-$Name"
+    try {
+        New-Item -ItemType Directory -Path $later -Force -ErrorAction Stop | Out-Null
+        $script = Join-Path $later 'Import-Later.ps1'
+        Set-Content -LiteralPath $script -Encoding UTF8 -ErrorAction Stop -Value @'
+param([string]$Dat, [string]$Reg, [string]$Task, [string]$Log)
+function Say([string]$Text) { Add-Content -LiteralPath $Log -Value ('{0:yyyy-MM-dd HH:mm:ss} {1}: {2}' -f (Get-Date), $Task, $Text) -Encoding UTF8 }
+$tries = Join-Path $PSScriptRoot "$Task.tries"
+$n = 1 + [int](Get-Content -LiteralPath $tries -ErrorAction SilentlyContinue)
+Set-Content -LiteralPath $tries -Value $n
+$done = $false
+if (-not (Test-Path -LiteralPath $Dat)) { Say "settings file not found: $Dat"; $done = $true }
+# someone signed in already: their Start holds the file, and loading it now would take it from them
+elseif (Get-Process explorer -ErrorAction SilentlyContinue) { Say "a user is signed in, not tried (startup $n of 3)" }
+else {
+    reg load 'HKLM\Settings' $Dat 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        reg import $Reg 2>$null | Out-Null
+        $code = $LASTEXITCODE
+        Say "import exit $code"
+        foreach ($m in Select-String -LiteralPath $Reg -Pattern '^\[(.+)\]$') {
+            reg query ($m.Matches[0].Groups[1].Value -replace '^HKEY_LOCAL_MACHINE', 'HKLM') 2>&1 | Where-Object { "$_".Trim() } | ForEach-Object { Say "  $_" }
+        }
+        # unloaded at once: a user who signs in now needs the file for Start
+        for ($i = 0; $i -lt 5; $i++) {
+            [gc]::Collect()
+            cmd /c "reg unload HKLM\Settings >nul 2>&1"
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 2
+        }
+        Say "unload exit $LASTEXITCODE"
+        $done = ($code -eq 0)
+    }
+    else { Say "settings file in use (startup $n of 3)" }
+}
+if ($done -or $n -ge 3) {
+    Unregister-ScheduledTask -TaskName $Task -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $tries -Force -ErrorAction SilentlyContinue
+    Say $(if ($done) { 'done' } else { 'gave up' })
+}
+'@
+        $log = Join-Path $work 'appsettings-later.log'
+        $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -Dat `"$SettingsDat`" -Reg `"$RegFile`" -Task `"$task`" -Log `"$log`""
+        $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+        # a laptop on battery: a task without these never starts
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+        Register-ScheduledTask -TaskName $task -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
+        Write-Host "  ${Name}: settings file is in use; it is imported at the next startup, before sign-in." -ForegroundColor DarkGray
+    }
+    catch { Write-Host "  ${Name}: settings file is in use, and the import could not be queued for the next startup: $($_.Exception.Message)" -ForegroundColor Yellow }
 }
 
 # only the Game Bar overlay goes; the Xbox app and Gaming Services (Game Pass games) stay. -Apps xbox keeps the Game Bar.
@@ -1612,7 +1670,7 @@ powercfg /setacvalueindex scheme_current sub_none consolelock 0 2>$null
 powercfg /setactive scheme_current 2>$null
 # app actions off for Paint and Photos (the Start/search component is left alone)
 'AppActions', 'DesktopStickerEditorWin32Exe', 'DiscoveryHubApp', 'VisualAssistExe', 'CrossDeviceResume' | ForEach-Object { Stop-Process -Name $_ -Force -ErrorAction SilentlyContinue }
-Import-AppSettings "$env:LOCALAPPDATA\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\Settings\settings.dat" 'appactions' @'
+Import-AppSettings "$env:LOCALAPPDATA\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\Settings\settings.dat" 'appactions' -Later @'
 Windows Registry Editor Version 5.00
 
 [HKEY_LOCAL_MACHINE\Settings\LocalState\DisabledApps]
