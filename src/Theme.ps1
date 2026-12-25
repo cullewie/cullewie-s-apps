@@ -199,11 +199,12 @@ function Set-AccountPicture {
 # a picture written straight to the registry reaches the Start menu only when its process starts; Windows starts the
 # process again by itself
 function Update-StartMenu {
-    $old = @(Get-Process -Name StartMenuExperienceHost -ErrorAction SilentlyContinue | ForEach-Object Id)
+    $old = @(Get-Process -Name StartMenuExperienceHost -ErrorAction SilentlyContinue)
     if (-not $old.Count) { return 'çalışmıyordu, açılınca yeni resmi okur' }
-    Stop-Process -Id $old -Force -ErrorAction SilentlyContinue
-    Wait-Process -Id $old -Timeout 10 -ErrorAction SilentlyContinue
-    if (Get-Process -Id $old -ErrorAction SilentlyContinue) { throw 'eski süreç kapanmadı' }
+    # the handle, opened before the end, tells when a process has ended; the process list can name it a little longer
+    foreach ($p in $old) { $null = $p.Handle }
+    Stop-Process -Id $old.Id -Force -ErrorAction SilentlyContinue
+    foreach ($p in $old) { if (-not $p.WaitForExit(10000)) { throw 'eski süreç kapanmadı' } }
     'yenilendi'
 }
 
