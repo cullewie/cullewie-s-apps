@@ -1,0 +1,110 @@
+{
+    "schemaVersion":  1,
+    "files":  [
+                  {
+                      "path":  "Install.ps1",
+                      "size":  17750,
+                      "sha256":  "a7d9327072ae5250ca68c8700bb5d79cb146238a9c3e368804f4dc54ab4d79f8"
+                  },
+                  {
+                      "path":  "Apps.ps1",
+                      "size":  20314,
+                      "sha256":  "2456bf7242ef3ccdc5ca161abf1cd0c0b713a13cf0b3cc34a6e5894ac33827f5"
+                  },
+                  {
+                      "path":  "Nvidia.ps1",
+                      "size":  51287,
+                      "sha256":  "34110b024bf7f2aede41beea49f8aa4f9c6595fcae5e9cb941e5bb82fcb60501"
+                  },
+                  {
+                      "path":  "Theme.ps1",
+                      "size":  16148,
+                      "sha256":  "bd075d37bb42700550142c8578b08e26fd0e5b653f2d78d8133a6f3b27cda6cc"
+                  },
+                  {
+                      "path":  "Gpu-Oc.ps1",
+                      "size":  9097,
+                      "sha256":  "bfd91fcc8b820c519d54280c7d0fb56d80abdf4773c9a061ffd3d0fbef6fe7e9"
+                  },
+                  {
+                      "path":  "Vibrance.ps1",
+                      "size":  6645,
+                      "sha256":  "7822de44014aa49be61e3ff541f91c1d781e4097628264f158932e773b6920c2"
+                  },
+                  {
+                      "path":  "Send-Logs.ps1",
+                      "size":  16528,
+                      "sha256":  "50734816d88634855767dfbd5af6354872e8733d92d25f4cbdf46de624e4d99e"
+                  },
+                  {
+                      "path":  "Nvram.ps1",
+                      "size":  4971,
+                      "sha256":  "93930ac4073a3e563cb4a895f6d476b87982aca376100aff4c5f6f20332893d7"
+                  },
+                  {
+                      "path":  "PcInfo.ps1",
+                      "size":  21776,
+                      "sha256":  "303ad5bcae3c5e8f8db1ffb90466dba8aa1226784f558419d72c79b87b641b1c"
+                  },
+                  {
+                      "path":  "Notify.ps1",
+                      "size":  5527,
+                      "sha256":  "e80674d5c54126eb13cbabb34546efcfe820a035db3e3f4a9b01f978c8945d6d"
+                  },
+                  {
+                      "path":  "web/index.html",
+                      "size":  179584,
+                      "sha256":  "59dd20fce019336ac450f8987ed1654df7a5741798157354c40e61c1c15913a5"
+                  },
+                  {
+                      "path":  "web/bridge.js",
+                      "size":  25061,
+                      "sha256":  "fbcce9b16b71fd6d97da9c9ee3ffe421e1961eb66c7ea13618942cf0062b7539"
+                  },
+                  {
+                      "path":  "web/notify.html",
+                      "size":  2837,
+                      "sha256":  "9c000e3614d7febdc33e4983ec7e568e4bc824fc605599678721365f3f15f21e"
+                  },
+                  {
+                      "path":  "web/cullewie.ico",
+                      "size":  141337,
+                      "sha256":  "b504c821b02c9e28a0dae6f1d94560109e57917e73aea8a50418a2b582bfaa9a"
+                  },
+                  {
+                      "path":  "web/tema-turuncu.jpg",
+                      "size":  64822,
+                      "sha256":  "87a8e8391932b7a1802c139999a78d270d1a2ada486aa361aa2337340bfd30bb"
+                  },
+                  {
+                      "path":  "web/tema-turkuaz.jpg",
+                      "size":  66155,
+                      "sha256":  "49842621d6206d5a292331252c5cc3ee8c40a5024ee51c173ef8d90093d724bd"
+                  },
+                  {
+                      "path":  "web/tema-su-yesili.jpg",
+                      "size":  63446,
+                      "sha256":  "aa6ce0a9b37454f7a7f1b03b4f1715371202f396f4fdb68aaa2196498ef8996b"
+                  },
+                  {
+                      "path":  "web/tema-koyu-yesil.jpg",
+                      "size":  45037,
+                      "sha256":  "a5ee235b8a97b53c73b00d334bd0bdc8984d4e6d8cb74579335fad4f34f8f389"
+                  },
+                  {
+                      "path":  "WebView2/Microsoft.Web.WebView2.Core.dll",
+                      "size":  703328,
+                      "sha256":  "43319abb99f77a74cc7e05c987e8e3dc9029bfd95bb2bbb9eef61c4976998313"
+                  },
+                  {
+                      "path":  "WebView2/Microsoft.Web.WebView2.Wpf.dll",
+                      "size":  86368,
+                      "sha256":  "bacbc2252b260d20329b8bedc09390e61df21b7e8aef3fc1411862d86ddbae03"
+                  },
+                  {
+                      "path":  "WebView2/WebView2Loader.dll",
+                      "size":  195424,
+                      "sha256":  "37996d81f0f3a13e93549f74f722fce25d70b00e93e4a470c34b75d7231bfd1d"
+                  }
+              ]
+}

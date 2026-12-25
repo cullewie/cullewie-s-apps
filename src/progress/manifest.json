@@ -1,0 +1,170 @@
+{
+    "schemaVersion":  1,
+    "files":  [
+                  {
+                      "path":  "Launcher.ps1",
+                      "size":  37989,
+                      "sha256":  "fa2bcf07e6402846c79f302277e3c5000b43b595f87de4ada28f12d53f2d5d1a"
+                  },
+                  {
+                      "path":  "Scripts/App/AmdPanel.ps1",
+                      "size":  9157,
+                      "sha256":  "07b7775c2e0d5a49bb20b7185fdd11c7532ea2f607d333464143b17194c6bfa7"
+                  },
+                  {
+                      "path":  "Scripts/App/Core.ps1",
+                      "size":  17714,
+                      "sha256":  "dd799bcefacf9f087ad536eb0168aca81a394e7883f2d8f2ecf6d37904bddd3d"
+                  },
+                  {
+                      "path":  "Scripts/App/Ekran.ps1",
+                      "size":  40991,
+                      "sha256":  "d301ce83384fd924a32d62b2d09701ebf2114cf3535f8fb13c7bd25307943b56"
+                  },
+                  {
+                      "path":  "Scripts/App/Fx.cs",
+                      "size":  20433,
+                      "sha256":  "4d7944191653e862bdb1ba125a93e2838077a2b4673dc9349d36a04ef9f0d949"
+                  },
+                  {
+                      "path":  "Scripts/App/Kayitlar.ps1",
+                      "size":  10518,
+                      "sha256":  "4e3ba0c16f2ac292a8b5379ec42e0b2c9a9a48928b74146007cc5f73d2735646"
+                  },
+                  {
+                      "path":  "Scripts/App/Sistem.ps1",
+                      "size":  13267,
+                      "sha256":  "4070039ae5c6aed6c12b29ad2b2dbf2c9d34a5a875c28a5cceeb8dc86af0753e"
+                  },
+                  {
+                      "path":  "Scripts/App/Vibrance.ps1",
+                      "size":  6645,
+                      "sha256":  "7822de44014aa49be61e3ff541f91c1d781e4097628264f158932e773b6920c2"
+                  },
+                  {
+                      "path":  "Scripts/App/web/bridge.js",
+                      "size":  11895,
+                      "sha256":  "0d6780cecb421cfa912c476dcc5a7934156e040cd0d70f7767bb21b70e92d02e"
+                  },
+                  {
+                      "path":  "Scripts/App/web/cullewie.ico",
+                      "size":  141337,
+                      "sha256":  "b504c821b02c9e28a0dae6f1d94560109e57917e73aea8a50418a2b582bfaa9a"
+                  },
+                  {
+                      "path":  "Scripts/App/web/index.html",
+                      "size":  190778,
+                      "sha256":  "e802ce882e472e0b7239defe558a6249af3a38e6bf510b8363a075e2fe1839c5"
+                  },
+                  {
+                      "path":  "Scripts/App/WebView2/Microsoft.Web.WebView2.Core.dll",
+                      "size":  703328,
+                      "sha256":  "43319abb99f77a74cc7e05c987e8e3dc9029bfd95bb2bbb9eef61c4976998313"
+                  },
+                  {
+                      "path":  "Scripts/App/WebView2/Microsoft.Web.WebView2.Wpf.dll",
+                      "size":  86368,
+                      "sha256":  "bacbc2252b260d20329b8bedc09390e61df21b7e8aef3fc1411862d86ddbae03"
+                  },
+                  {
+                      "path":  "Scripts/App/WebView2/WebView2Loader.dll",
+                      "size":  195424,
+                      "sha256":  "37996d81f0f3a13e93549f74f722fce25d70b00e93e4a470c34b75d7231bfd1d"
+                  },
+                  {
+                      "path":  "Scripts/GPU/AMD/Driver.ps1",
+                      "size":  9646,
+                      "sha256":  "0dc20ef9b2c82c7510e5811f307fd0d8a44082192e8e461fe2de3166f309669e"
+                  },
+                  {
+                      "path":  "Scripts/GPU/AMD/Settings.ps1",
+                      "size":  4445,
+                      "sha256":  "338f4f2a186e7aabee3c263b3a89f4d7a4d9507d616de43ef6e89967ff43042f"
+                  },
+                  {
+                      "path":  "Scripts/GPU/DDU.ps1",
+                      "size":  13458,
+                      "sha256":  "00afd2c10cbdecc2411a3d5f867d8d6689aac438fce3f7935bd5c50245776b07"
+                  },
+                  {
+                      "path":  "Scripts/GPU/Display-Options.ps1",
+                      "size":  17653,
+                      "sha256":  "36b087f1c282a3671f277b0a6e5fe1087895cc71adcac293ba6bf6f4a27b01ee"
+                  },
+                  {
+                      "path":  "Scripts/GPU/NVIDIA/Driver.ps1",
+                      "size":  22501,
+                      "sha256":  "a6c263e7c223e085f93041ee4853989d4176998bbea0d6b2bae7d3946271ba67"
+                  },
+                  {
+                      "path":  "Scripts/GPU/NVIDIA/Settings.ps1",
+                      "size":  29706,
+                      "sha256":  "447e84ae24b0fa2d55ee46cabfabead7f58e55f4afd8f0ab18f69f56f7069063"
+                  },
+                  {
+                      "path":  "Scripts/GPU/Refresh-Rate.ps1",
+                      "size":  4087,
+                      "sha256":  "fbf4da572a84a7f28d5b9f1a79f54a56989ffc1d2039e7912d963f76ec252403"
+                  },
+                  {
+                      "path":  "Scripts/TestLog.ps1",
+                      "size":  7886,
+                      "sha256":  "4e31b8e7baf944abc8d4851c89b40f1317726b6bcff08d14787a65b8c0870b59"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Cleanup.ps1",
+                      "size":  2499,
+                      "sha256":  "3521d9207ccedcd41c6b99d622fb8e4c78292248c7d2003e5d598378345dad07"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Defender.ps1",
+                      "size":  15600,
+                      "sha256":  "85256f9e50444eb4a688ebf33d79a0524320ecd9ad51d0c56cfa2135ecd7c145"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Power-Plan.ps1",
+                      "size":  48192,
+                      "sha256":  "4a8dc8567403bebe7f5f95ab073991a246fab5ac32c3f6f8dba4a48abd3a53dc"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Services.ps1",
+                      "size":  41806,
+                      "sha256":  "ed75acc86ad258cba6a9121ef8d860a8fb4c9596bc108834f567695c238a834e"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Store-Xbox.ps1",
+                      "size":  8522,
+                      "sha256":  "671259d56ad8b8aa2580920290dd0c7f07b701a75dd7601ac5af6acfaf0fd551"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Timer-Resolution.ps1",
+                      "size":  15646,
+                      "sha256":  "e03d3274b97248531b63a9728da9cd612a8bb8a3ddd5d9f2f42f1485df4c653a"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Trusted-Later.ps1",
+                      "size":  4432,
+                      "sha256":  "93efb33577c9d58db32ef6380c02fa0fc8253546c1ade7e90bafe0f388b17435"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Tweaks.ps1",
+                      "size":  96004,
+                      "sha256":  "bfb0fddfc09dcc0f53415c7ca48137c4986a902439a9b2333c73a89e9c04ef34"
+                  },
+                  {
+                      "path":  "Scripts/Windows/Vanilla.ps1",
+                      "size":  40414,
+                      "sha256":  "3cc1dbf703d88e09d7613b3901fe383a0bb7025208ebabf894f3bf3a2311bc35"
+                  },
+                  {
+                      "path":  "UI.ps1",
+                      "size":  152496,
+                      "sha256":  "420a680c4f52eb797e6ec8c3b307b03879b95f15c67bcb192386eadc307200ed"
+                  },
+                  {
+                      "path":  "Web.ps1",
+                      "size":  42365,
+                      "sha256":  "c43914100541d9da4b68f1d5bb46f2e1dc19f4d0de10e7c57402dba48c1742a9"
+                  }
+              ]
+}
