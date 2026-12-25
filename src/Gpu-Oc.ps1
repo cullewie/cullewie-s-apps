@@ -3,8 +3,9 @@
 # after each sign-in (as SYSTEM) and ends; nothing stays open. To stop it: delete that task and restart the PC.
 #   -Info      the row for the apps list (Install.ps1); nothing on any other card
 #   -Install   makes the task, runs it once and returns the values the driver then has; on a failure the task goes again
+#   -Run       runs the task once more (Nvidia.ps1, after a new driver) and returns the values; without the task nothing
 #   -Apply     writes the values (the task runs this); the result goes to C:\ProgramData\Cullewie\Work\gpu-oc.log
-param([switch]$Info, [switch]$Install, [switch]$Apply)
+param([switch]$Info, [switch]$Install, [switch]$Run, [switch]$Apply)
 $ErrorActionPreference = 'Stop'
 $TaskName = 'GPU OC'
 $Core = 425; $Memory = 3000; $Watts = 350   # MHz as MSI Afterburner counts them; 350 W is its 116 %
@@ -28,6 +29,7 @@ if ($Info) {
     }
     return
 }
+if ($Run -and -not ((Test-OwnCard) -and (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue))) { return }
 
 if (-not ('GpuOc' -as [type])) {
 # -IgnoreWarnings: Windows PowerShell takes a compiler warning as an error
@@ -108,6 +110,22 @@ public static class GpuOc {
 '@
 }
 function Get-Values { "+$([GpuOc]::Core()) / +$([GpuOc]::Memory()) / $([GpuOc]::Watts()) W" }
+# runs the task now, as it runs at every sign-in; its line in the log says how it went
+function Invoke-OcTask {
+    $seen = @(Get-Content -LiteralPath $Log -ErrorAction SilentlyContinue).Count
+    $line = $null
+    Start-ScheduledTask -TaskName $TaskName
+    for ($i = 0; $i -lt 60 -and -not $line; $i++) {
+        Start-Sleep -Seconds 1
+        $line = @(Get-Content -LiteralPath $Log -Encoding UTF8 -ErrorAction SilentlyContinue) | Select-Object -Skip $seen | Select-Object -Last 1
+    }
+    if (-not $line) { throw 'Görev 60 saniyede bitmedi.' }
+    $parts = $line -split "`t"
+    if ($parts[1] -ne 'OK') { throw "Sürücü değerleri almadı ($($parts[2]))." }
+    $now = Get-Values
+    if ($now -ne $Wanted) { throw "Sürücüdeki değerler tutmuyor: $now" }
+    $now
+}
 
 if ($Apply) {
     $code = 0; $open = $false
@@ -139,22 +157,8 @@ if ($Install) {
     $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-    # the task itself writes the values now, as it will at every sign-in; its line in the log says how it went
-    $seen = @(Get-Content -LiteralPath $Log -ErrorAction SilentlyContinue).Count
-    $line = $null
-    try {
-        Start-ScheduledTask -TaskName $TaskName
-        for ($i = 0; $i -lt 60 -and -not $line; $i++) {
-            Start-Sleep -Seconds 1
-            $line = @(Get-Content -LiteralPath $Log -Encoding UTF8 -ErrorAction SilentlyContinue) | Select-Object -Skip $seen | Select-Object -Last 1
-        }
-        if (-not $line) { throw 'Görev 60 saniyede bitmedi.' }
-        $parts = $line -split "`t"
-        if ($parts[1] -ne 'OK') { throw "Sürücü değerleri almadı ($($parts[2]))." }
-        $now = Get-Values
-        if ($now -ne $Wanted) { throw "Sürücüdeki değerler tutmuyor: $now" }
-        return $now
-    }
+    # the task itself writes the values now, as it will at every sign-in
+    try { return Invoke-OcTask }
     catch {
         $why = $_
         Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -162,4 +166,12 @@ if ($Install) {
         try { [GpuOc]::Reset() } catch { }
         throw $why
     }
+}
+
+# a new driver starts without the values, and at this sign-in the task ran before there was a driver
+if ($Run) {
+    [GpuOc]::Open(120)
+    # that run may still be waiting for the driver, and a second start beside it would be ignored
+    for ($i = 0; $i -lt 150 -and (Get-ScheduledTask -TaskName $TaskName).State -eq 'Running'; $i++) { Start-Sleep -Seconds 1 }
+    return Invoke-OcTask
 }

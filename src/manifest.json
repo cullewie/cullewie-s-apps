@@ -13,8 +13,8 @@
                   },
                   {
                       "path":  "Nvidia.ps1",
-                      "size":  51287,
-                      "sha256":  "34110b024bf7f2aede41beea49f8aa4f9c6595fcae5e9cb941e5bb82fcb60501"
+                      "size":  51499,
+                      "sha256":  "fe7a20ae466dffbf5a8bd596ef0e9c1b1520a7d8cf66c1a49b4fa276243fff66"
                   },
                   {
                       "path":  "Theme.ps1",
@@ -23,8 +23,8 @@
                   },
                   {
                       "path":  "Gpu-Oc.ps1",
-                      "size":  9097,
-                      "sha256":  "bfd91fcc8b820c519d54280c7d0fb56d80abdf4773c9a061ffd3d0fbef6fe7e9"
+                      "size":  9786,
+                      "sha256":  "bcabdd5abb40b52d7b1b8b81b68c945dfba501c1e37d9a0bd30f4bf9f6caedc3"
                   },
                   {
                       "path":  "Vibrance.ps1",

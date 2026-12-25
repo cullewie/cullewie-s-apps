@@ -975,6 +975,8 @@ if ($Resume) {
         Remove-Item -LiteralPath (Join-Path $env:SystemDrive 'NVIDIA') -Recurse -Force -ErrorAction SilentlyContinue
         if ($p.ExitCode -eq 0 -and $ready) {
             $problems = @(Restore-NvDisplay $state.Display)
+            # the owner's overclock: a new driver starts without it (on every other PC this does nothing)
+            try { [void](& (Join-Path $PSScriptRoot 'Gpu-Oc.ps1') -Run) } catch { $problems += 'GPU OC' }
             Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue
             if ($problems.Count) { Write-Host ("##note`tYeniden yazılamayan ekran ayarı: " + ($problems -join ', ') + '.') }
         }
