@@ -1,13 +1,14 @@
 ﻿# NVIDIA sürücüsü for the cullewie's apps window. A new driver goes in clean, the way the setup put the first one in:
 # the old one is removed with DDU in safe mode, the new one installs with NVIDIA's clean switch, then the NVIDIA profiles,
-# P0 state and the display settings that were in use before are written again.
+# P0 state, the card's own keys (MSI mode, interrupt priority, HDCP) and the display settings that were in use before are
+# written again.
 #   -Info [-Online]  the row for the apps list: installed version; with -Online also the newest on NVIDIA's site.
 #                    Changes nothing. Returns nothing when this PC has no single NVIDIA card.
 #   -Start           normal Windows (the apps window): downloads the newest driver, checks its signature, unpacks it,
-#                    saves the display settings, then restarts into safe mode
+#                    saves the display settings and the card's own keys, then restarts into safe mode
 #   -Safe            safe mode (RunOnce): DDU removes the NVIDIA driver, safe mode is turned off, restart
 #   -Resume          normal Windows (the apps window, task cullewie-nvidia at sign-in): installs the driver clean, then
-#                    the profiles, P0 state and the saved display settings
+#                    the profiles, P0 state, the card's own keys and the saved display settings
 #   -Display         the saved display settings only (task cullewie-nvidia, when the driver wanted a restart first)
 # Lines for the apps window: "<name> indiriliyor...", "<name> kuruluyor...", "##step<TAB><name> - <result><TAB>PASS|FAIL<TAB><detail>",
 # "##reboot" (the PC restarts into safe mode), "##restart" (the driver wants a restart), "##note<TAB><text>".
@@ -208,9 +209,63 @@ function Test-NvDriverReady {
     $g -and $g.ConfigManagerErrorCode -eq 0 -and $g.Name -match 'NVIDIA|GeForce|Quadro|RTX|GTX|TITAN' -and (Test-Path "$env:SystemRoot\System32\nvapi64.dll")
 }
 
+# ---------- the card's own keys: MSI mode, interrupt priority, HDCP
+
+# the setup's Windows step writes them (Tweaks.ps1) and DDU removes them with the old driver: what was there comes back,
+# and nothing that was not
+function Get-NvCardKeys {
+    $device = "HKLM:\SYSTEM\CurrentControlSet\Enum\$((Get-NvGpu | Select-Object -First 1).PNPDeviceID)"
+    $interrupts = "$device\Device Parameters\Interrupt Management"
+    $keys = [ordered]@{
+        MSISupported      = "$interrupts\MessageSignaledInterruptProperties"
+        DevicePriority    = "$interrupts\Affinity Policy"
+        RMHdcpKeyglobZero = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\$((Get-Item -LiteralPath $device).GetValue('Driver'))"
+    }
+    # power saving and wake off, as on every other device
+    foreach ($n in 'EnhancedPowerManagementEnabled', 'SelectiveSuspendEnabled', 'SelectiveSuspendOn', 'WaitWakeEnabled') { $keys[$n] = "$device\Device Parameters" }
+    $keys
+}
+function Read-NvCard {
+    $keys = Get-NvCardKeys; $card = [ordered]@{}
+    foreach ($n in $keys.Keys) {
+        if (Test-Path -LiteralPath $keys[$n]) { $v = (Get-Item -LiteralPath $keys[$n]).GetValue($n); if ($null -ne $v) { $card[$n] = [int]@($v)[0] } }
+    }
+    $card
+}
+# writes the saved keys and reads them back; the values the card then has go to the log
+function Restore-NvCard($Card) {
+    if (-not $Card) { return }
+    $keys = Get-NvCardKeys
+    foreach ($p in $Card.PSObject.Properties) {
+        try {
+            if (-not (Test-Path -LiteralPath $keys[$p.Name])) { New-Item -Path $keys[$p.Name] -Force | Out-Null }
+            # SelectiveSuspendEnabled is the only binary one
+            if ($p.Name -eq 'SelectiveSuspendEnabled') { Set-ItemProperty -LiteralPath $keys[$p.Name] -Name $p.Name -Value ([byte[]]@($p.Value)) -Type Binary }
+            else { Set-ItemProperty -LiteralPath $keys[$p.Name] -Name $p.Name -Value ([int]$p.Value) -Type DWord }
+        }
+        catch { }   # the check below names it
+    }
+    $now = Read-NvCard
+    Write-Host ('Kart: ' + (@($now.Keys | ForEach-Object { "$_ $($now[$_])" }) -join ', '))
+    foreach ($p in $Card.PSObject.Properties) { if ($now[$p.Name] -ne [int]$p.Value) { throw "$($p.Name) tutmadı." } }
+}
+# the driver reads those keys and P0 state only when it starts, so the card restarts once (the screen goes black for a
+# moment); $false when it does not come back that way: then the PC has to restart
+function Restart-NvCard {
+    pnputil /restart-device (Get-NvGpu | Select-Object -First 1).PNPDeviceID | Out-Null
+    $code = $LASTEXITCODE
+    if ($code -eq 0) { for ($i = 0; $i -lt 60 -and -not (Test-NvDriverReady); $i++) { Start-Sleep -Seconds 1 } }
+    $back = $code -eq 0 -and (Test-NvDriverReady)
+    # the screen comes back a little after the driver (on a laptop it can hang on the other card: not longer than this)
+    if ($back) { for ($i = 0; $i -lt 15 -and -not $(try { Initialize-NvApi; [void][NvPanel]::GetScaling(); $true } catch { $false }); $i++) { Start-Sleep -Seconds 1 } }
+    Write-Host "Ekran kartı yeniden $(if ($back) { 'başlatıldı' } else { 'başlatılamadı' }) (pnputil $code)."
+    $back
+}
+
 # ---------- the driver settings (the same ones the setup writes)
 
-function Set-NvSettings {
+# -Reload: the new driver runs already and has to start again to read the keys
+function Set-NvSettings([switch]$Reload) {
     Get-ChildItem -Path "$env:ProgramData\NVIDIA Corporation\Drs" -Recurse -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
     $tweak = 'HKLM:\SYSTEM\ControlSet001\Services\nvlddmkm\Parameters\Global\NVTweak'
     if (-not (Test-Path $tweak)) { New-Item -Path $tweak -Force | Out-Null }
@@ -241,7 +296,7 @@ function Set-NvSettings {
     $importArgs = "-silentImport -silent `"$NipPath`""
     # right after the install the driver may not be loaded until a restart; Profile Inspector then crashes, so the
     # import waits for the next sign-in (HKLM RunOnce runs elevated)
-    if (-not (Test-NvDriverReady)) { Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'CullewieNvidiaProfile' -Value "`"$Inspector`" $importArgs"; return $false }
+    if (($Reload -and -not (Restart-NvCard)) -or -not (Test-NvDriverReady)) { Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'CullewieNvidiaProfile' -Value "`"$Inspector`" $importArgs"; return $false }
     $p = Start-Process -Wait -PassThru -FilePath $Inspector -ArgumentList $importArgs
     if ($p.ExitCode -ne 0) { throw "Profiller yüklenemedi (Profile Inspector $($p.ExitCode))." }
     $true
@@ -910,7 +965,7 @@ if ($Start) {
         Expand-Driver $file (Join-Path $Work 'pkg')
         Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
         Set-DduSettings
-        $state = [ordered]@{ Version = $latest.Version; Had = $have; Display = (Read-NvDisplay); Keys = @(); BitLocker = $false }
+        $state = [ordered]@{ Version = $latest.Version; Had = $have; Display = (Read-NvDisplay); Card = (Read-NvCard); Keys = @(); BitLocker = $false }
         $state.Keys = @(Save-Keys)
         # BitLocker can ask for the recovery key when the boot settings change: suspended until the update is over
         if (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
@@ -968,23 +1023,25 @@ if ($Resume) {
         $null = $p.Handle
         if (-not $p.WaitForExit(1800000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Sürücü kurulumu 30 dakikada bitmedi.' }
         if ($p.ExitCode -notin 0, 1) { throw "Sürücü kurulumu hata koduyla bitti: $($p.ExitCode)" }
-        $ready = Set-NvSettings
+        $problems = @()
+        try { Restore-NvCard $state.Card } catch { $problems += 'kartın kendi ayarları' }
+        $ready = Set-NvSettings -Reload:($p.ExitCode -eq 0)
         Restore-Keys $state.Keys
         Resume-Locker $state
         Remove-Item -LiteralPath $pkg -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath (Join-Path $env:SystemDrive 'NVIDIA') -Recurse -Force -ErrorAction SilentlyContinue
         if ($p.ExitCode -eq 0 -and $ready) {
-            $problems = @(Restore-NvDisplay $state.Display)
+            $problems += @(Restore-NvDisplay $state.Display)
             # the owner's overclock: a new driver starts without it (on every other PC this does nothing)
             try { [void](& (Join-Path $PSScriptRoot 'Gpu-Oc.ps1') -Run) } catch { $problems += 'GPU OC' }
             Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue
-            if ($problems.Count) { Write-Host ("##note`tYeniden yazılamayan ekran ayarı: " + ($problems -join ', ') + '.') }
         }
         else {
             # the driver loads at the next start: the display settings are written at the sign-in after it
             Register-NvTask "-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Display"
             Write-Host '##restart'
         }
+        if ($problems.Count) { Write-Host ("##note`tYeniden yazılamayan ekran ayarı: " + ($problems -join ', ') + '.') }
         $installed = Get-NvInstalled
         Write-Step $(if ($state.Had) { 'güncellendi' } else { 'kuruldu' }) $(if ($installed) { $installed } else { $state.Version })
     }
