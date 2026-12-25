@@ -18,8 +18,8 @@
                   },
                   {
                       "path":  "Theme.ps1",
-                      "size":  16148,
-                      "sha256":  "bd075d37bb42700550142c8578b08e26fd0e5b653f2d78d8133a6f3b27cda6cc"
+                      "size":  16930,
+                      "sha256":  "821678552c9d4f6048a96739945e5fb685d5d79d993f9d573d26162c30d9a907"
                   },
                   {
                       "path":  "Gpu-Oc.ps1",

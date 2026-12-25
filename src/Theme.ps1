@@ -6,7 +6,8 @@
 #   desktop           the triangles picture stays on the desktop; the colour's other four are next to it in Settings >
 #                     Personalization > Background, and all five are one theme in Settings > Personalization > Themes
 #   lock screen       the colour's lock screen picture, for this user
-#   account picture   the sizes Windows keeps, and the registry values that point to them
+#   account picture   the sizes Windows keeps, and the registry values that point to them; then the Start menu's process
+#                     starts again, because it keeps showing the picture it read before
 # Every part is read back after it is written; the results are in C:\ProgramData\Cullewie\Work\theme.log, which goes to the
 # developer with the logs (Send-Logs.ps1). Prints the lines Apps.ps1 reads: "Tema indiriliyor...", "Tema kuruluyor...", "##step".
 param([Parameter(Mandatory = $true)][ValidateSet('turuncu', 'turkuaz', 'su-yesili', 'koyu-yesil')][string]$Color)
@@ -195,6 +196,17 @@ function Set-AccountPicture {
     finally { Remove-Item -LiteralPath $reg -Force -ErrorAction SilentlyContinue }
 }
 
+# a picture written straight to the registry reaches the Start menu only when its process starts; Windows starts the
+# process again by itself
+function Update-StartMenu {
+    $old = @(Get-Process -Name StartMenuExperienceHost -ErrorAction SilentlyContinue | ForEach-Object Id)
+    if (-not $old.Count) { return 'çalışmıyordu, açılınca yeni resmi okur' }
+    Stop-Process -Id $old -Force -ErrorAction SilentlyContinue
+    Wait-Process -Id $old -Timeout 10 -ErrorAction SilentlyContinue
+    if (Get-Process -Id $old -ErrorAction SilentlyContinue) { throw 'eski süreç kapanmadı' }
+    'yenilendi'
+}
+
 # ---------- all of it
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 try { Start-Transcript -Path (Join-Path $Work 'theme.log') -Force | Out-Null } catch { }
@@ -216,6 +228,7 @@ if (-not $failed.Count) {
     Invoke-Part 'Tema dosyası' { Save-ThemeFile }
     Invoke-Part 'Kilit ekranı' { Set-LockPicture }
     Invoke-Part 'Profil fotoğrafı' { Set-AccountPicture }
+    Invoke-Part 'Başlat menüsü' { Update-StartMenu }
 }
 if ($failed.Count) { Write-Host "##step`tTema - hata`tFAIL`tUygulanamadı: $($failed -join ', ')" }
 else { Write-Host "##step`tTema - kuruldu`tPASS`t$ColorName" }
