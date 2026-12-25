@@ -12,9 +12,10 @@
 #     creates restore points.
 #     BitLocker is turned off (the system drive is decrypted).
 #  3. Extra settings: Game Bar off, new Start menu, Edge kept (WebView2 draws the Start search box), Notepad, Control
-#     Panel and Settings options, audio Enhancements tab, device and network power saving/wake off (keyboard and mouse
-#     cannot wake the PC), IPv4 only with file sharing/SMB client and server unbound, disk write-cache flushing off
-#     (power loss can cost data), dark theme with a solid black desktop (no wallpaper). Where 2 and 3 set the same value, 3 wins.
+#     Panel and Settings options, highest sound format up to 48000 Hz, audio Enhancements tab, device and network power
+#     saving/wake off (keyboard and mouse cannot wake the PC), IPv4 only with file sharing/SMB client and server unbound,
+#     disk write-cache flushing off (power loss can cost data), dark theme with a solid black desktop (no wallpaper).
+#     Where 2 and 3 set the same value, 3 wins.
 #     Deliberately aggressive, also: display scaling fixed at 100%, all toast notifications off, Store auto-update and
 #     background apps off, Automatic Maintenance and scheduled defrag/retrim off, app access to the document/picture/
 #     music/video libraries and passkeys denied, Lock and Sleep hidden in the power menu, Alt+Shift layout switching off.
@@ -1619,6 +1620,189 @@ Windows Registry Editor Version 5.00
 "Microsoft.Paint_8wekyb3d8bbwe"=hex(5f5e10b):01,61,ed,11,34,f7,9f,dc,01
 "Microsoft.Windows.Photos_8wekyb3d8bbwe"=hex(5f5e10b):01,61,ed,11,34,f7,9f,dc,01
 '@
+
+# every playback and recording device gets the highest format its driver takes up to 48000 Hz (first the rate, then the
+# bits), as if picked on its Advanced tab. Not above: game and voice chat sound is 48000 Hz, more only makes Windows
+# convert it. Before the next step, which stops the audio services.
+Write-Host 'Sound: highest format up to 48000 Hz on every device'
+try {
+    Add-Type -IgnoreWarnings -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+public static class SoundFormat {
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class DeviceEnumerator { }
+    [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class PolicyConfig { }
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMMDeviceEnumerator {
+        [PreserveSig] int EnumAudioEndpoints(int flow, int states, out IMMDeviceCollection devices);
+    }
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMMDeviceCollection {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int Item(int index, out IMMDevice device);
+    }
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMMDevice {
+        [PreserveSig] int Activate(ref Guid iid, int context, IntPtr parameters, [MarshalAs(UnmanagedType.IUnknown)] out object instance);
+        [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore store);
+        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    }
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IPropertyStore {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetAt(int index, out PropertyKey key);
+        [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+    }
+    [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IAudioClient {
+        [PreserveSig] int Initialize(int shareMode, int flags, long duration, long period, IntPtr format, IntPtr session);
+        [PreserveSig] int GetBufferSize(out int frames);
+        [PreserveSig] int GetStreamLatency(out long latency);
+        [PreserveSig] int GetCurrentPadding(out int frames);
+        [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, IntPtr closest);
+    }
+    [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IPolicyConfig {
+        [PreserveSig] int GetMixFormat([MarshalAs(UnmanagedType.LPWStr)] string id, out IntPtr format);
+        [PreserveSig] int GetDeviceFormat([MarshalAs(UnmanagedType.LPWStr)] string id, int factory, out IntPtr format);
+        [PreserveSig] int ResetDeviceFormat([MarshalAs(UnmanagedType.LPWStr)] string id);
+        [PreserveSig] int SetDeviceFormat([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr deviceFormat, IntPtr mixFormat);
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] struct PropertyKey { public Guid Set; public int Id; }
+    [StructLayout(LayoutKind.Sequential)] struct PropVariant { public short Type; public short R1, R2, R3; public IntPtr A; public IntPtr B; }
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant value);
+
+    public class Result { public string Device; public string Before; public string After; public string Error; }
+
+    static void Check(int result, string call) { if (result < 0) throw new Exception(call + " 0x" + result.ToString("X8")); }
+
+    // a property of the device: its text or its bytes, null when it has none
+    static object Property(IMMDevice device, string set, int id) {
+        IPropertyStore store;
+        Check(device.OpenPropertyStore(0, out store), "OpenPropertyStore");
+        PropertyKey key = new PropertyKey { Set = new Guid(set), Id = id };
+        PropVariant value;
+        Check(store.GetValue(ref key, out value), "GetValue");
+        try {
+            if (value.Type == 31) return Marshal.PtrToStringUni(value.A);
+            if (value.Type != 65) return null;
+            byte[] bytes = new byte[(int)(value.A.ToInt64() & 0x7FFFFFFF)];
+            Marshal.Copy(value.B, bytes, 0, bytes.Length);
+            return bytes;
+        }
+        finally { PropVariantClear(ref value); }
+    }
+
+    // a format is a WAVEFORMATEXTENSIBLE (40 bytes) or the older WAVEFORMATEX (18 bytes)
+    static bool Extensible(byte[] f) { return f.Length >= 40 && BitConverter.ToUInt16(f, 0) == 0xFFFE; }
+    static int Rate(byte[] f) { return BitConverter.ToInt32(f, 4); }
+    static int Bits(byte[] f) { return BitConverter.ToUInt16(f, Extensible(f) && BitConverter.ToUInt16(f, 18) > 0 ? 18 : 14); }
+    static string Text(byte[] f) { return Bits(f) + " bit " + Rate(f) + " Hz"; }
+    static byte[] Make(bool extensible, int channels, int speakers, int rate, int bits, int container) {
+        byte[] f = new byte[extensible ? 40 : 18];
+        int block = channels * container / 8;
+        BitConverter.GetBytes((ushort)(extensible ? 0xFFFE : 1)).CopyTo(f, 0);
+        BitConverter.GetBytes((ushort)channels).CopyTo(f, 2);
+        BitConverter.GetBytes(rate).CopyTo(f, 4);
+        BitConverter.GetBytes(rate * block).CopyTo(f, 8);
+        BitConverter.GetBytes((ushort)block).CopyTo(f, 12);
+        BitConverter.GetBytes((ushort)container).CopyTo(f, 14);
+        if (!extensible) return f;
+        BitConverter.GetBytes((ushort)22).CopyTo(f, 16);
+        BitConverter.GetBytes((ushort)bits).CopyTo(f, 18);
+        BitConverter.GetBytes(speakers).CopyTo(f, 20);
+        new Guid("00000001-0000-0010-8000-00AA00389B71").ToByteArray().CopyTo(f, 24);
+        return f;
+    }
+
+    // the same format in every shape a driver may know it by: 24 bits also inside 32, without speaker positions, the older struct
+    static IEnumerable<byte[]> Shapes(byte[] now, int rate, int bits) {
+        int channels = BitConverter.ToUInt16(now, 2);
+        int speakers = Extensible(now) ? BitConverter.ToInt32(now, 20) : channels == 1 ? 4 : channels == 2 ? 3 : 0;
+        foreach (int s in speakers == 0 ? new int[] { 0 } : new int[] { speakers, 0 }) {
+            yield return Make(true, channels, s, rate, bits, bits);
+            if (bits == 24) yield return Make(true, channels, s, rate, 24, 32);
+        }
+        if (channels <= 2) yield return Make(false, channels, 0, rate, bits, bits);
+    }
+
+    // the driver's answer (exclusive mode, so without Windows' own conversion)
+    static bool Takes(IAudioClient client, byte[] f) {
+        IntPtr p = Marshal.AllocHGlobal(f.Length);
+        try {
+            Marshal.Copy(f, 0, p, f.Length);
+            uint result = (uint)client.IsFormatSupported(1, p, IntPtr.Zero);
+            // no answer at all: device gone, in use, exclusive mode not allowed, no audio service
+            if (result == 0x88890004 || result == 0x8889000A || result == 0x8889000E || result == 0x88890010) Check((int)result, "IsFormatSupported");
+            return result == 0;
+        }
+        finally { Marshal.FreeHGlobal(p); }
+    }
+
+    // the highest rate up to the limit, then the most bits; the present format counts as taken
+    static byte[] Best(IAudioClient client, byte[] now, int limit) {
+        foreach (int rate in new int[] { 192000, 176400, 96000, 88200, 48000, 44100, 32000, 24000, 22050, 16000, 11025, 8000 }) {
+            if (rate > limit) continue;
+            foreach (int bits in new int[] { 32, 24, 16 }) {
+                if (rate == Rate(now) && bits == Bits(now)) return now;
+                foreach (byte[] f in Shapes(now, rate, bits)) if (Takes(client, f)) return f;
+            }
+        }
+        throw new Exception("the driver takes none of the formats");
+    }
+
+    static void Set(IPolicyConfig policy, string id, byte[] f) {
+        IntPtr p = Marshal.AllocHGlobal(f.Length);
+        try { Marshal.Copy(f, 0, p, f.Length); Check(policy.SetDeviceFormat(id, p, p), "SetDeviceFormat"); }
+        finally { Marshal.FreeHGlobal(p); }
+    }
+
+    static byte[] Now(IMMDevice device) {
+        byte[] f = Property(device, "F19F064D-082C-4E27-BC73-6882A1BB8E4C", 0) as byte[];
+        if (f == null || f.Length < 16) throw new Exception("Windows has no format for it");
+        return f;
+    }
+
+    public static List<Result> SetAll(int limit) {
+        List<Result> results = new List<Result>();
+        IMMDeviceEnumerator devices = (IMMDeviceEnumerator)new DeviceEnumerator();
+        IPolicyConfig policy = (IPolicyConfig)new PolicyConfig();
+        for (int flow = 0; flow < 2; flow++) {   // playback, recording
+            IMMDeviceCollection list; int count;
+            Check(devices.EnumAudioEndpoints(flow, 1, out list), "EnumAudioEndpoints");   // 1: active ones
+            Check(list.GetCount(out count), "GetCount");
+            for (int i = 0; i < count; i++) {
+                Result r = new Result { Device = "device " + i };
+                results.Add(r);
+                try {
+                    IMMDevice device; string id; object client;
+                    Check(list.Item(i, out device), "Item");
+                    Check(device.GetId(out id), "GetId");
+                    r.Device = Property(device, "A45C254E-DF1C-4EFD-8020-67D146A850E0", 14) as string ?? id;
+                    byte[] now = Now(device);
+                    r.Before = r.After = Text(now);
+                    Guid iid = typeof(IAudioClient).GUID;
+                    Check(device.Activate(ref iid, 23, IntPtr.Zero, out client), "Activate");
+                    byte[] best = Best((IAudioClient)client, now, limit);
+                    if (best == now) continue;
+                    Set(policy, id, best);
+                    // read back from the device's own properties
+                    for (int t = 0; t < 20 && r.After != Text(best); t++) { if (t > 0) Thread.Sleep(100); r.After = Text(Now(device)); }
+                    if (r.After != Text(best)) r.Error = "asked for " + Text(best) + ", still " + r.After;
+                }
+                catch (Exception e) { r.Error = e.Message; }
+            }
+        }
+        return results;
+    }
+}
+'@
+    $sound = @([SoundFormat]::SetAll(48000))
+    if (-not $sound.Count) { Write-Host '  no active sound device' }
+    foreach ($s in $sound) {
+        if ($s.Error) { Write-Host "  FAIL  $($s.Device): $($s.After) ($($s.Error))" -ForegroundColor Red }
+        elseif ($s.Before -eq $s.After) { Write-Host "  ok    $($s.Device): $($s.After) (already)" -ForegroundColor DarkGray }
+        else { Write-Host "  ok    $($s.Device): $($s.After) (was $($s.Before))" -ForegroundColor Green }
+    }
+}
+catch { Write-Host "  FAIL  $($_.Exception.Message)" -ForegroundColor Red }
 
 Write-Host 'Sound: Enhancements tab on every playback device'
 Stop-Service audiosrv -Force -ErrorAction SilentlyContinue
