@@ -342,6 +342,26 @@ Set-Reg -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced
 Write-Host "Delivery Optimization: HTTP only, no peer-to-peer"
 Set-Reg -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization" -Name "DODownloadMode" -Value 0
 
+# Explorer takes the first view of a folder from FolderTypes, and the user's copy of that key comes before the
+# machine's. Views remembered per folder come before both, so they are cleared. Search results and the Control Panel's
+# lists (programs, printers, network) keep Windows' own view.
+Write-Host "Folder view: large icons"
+$folderTypes = "Software\Microsoft\Windows\CurrentVersion\Explorer\FolderTypes"
+reg copy "HKLM\$folderTypes" "HKCU\$folderTypes" /s /f 2>$null | Out-Null
+$views = @(Get-ChildItem "HKCU:\$folderTypes" -ErrorAction SilentlyContinue |
+    Where-Object { $_.GetValue('CanonicalName') -notmatch 'Search|Software|Printer|Network|ControlPanel' } |
+    ForEach-Object { Get-ChildItem "HKCU:\$folderTypes\$($_.PSChildName)\TopViews" -ErrorAction SilentlyContinue })
+foreach ($view in $views) {
+    Set-Reg -Path $view.PSPath -Name "LogicalViewMode" -Value 3
+    Set-Reg -Path $view.PSPath -Name "IconSize" -Value 96
+}
+foreach ($key in "BagMRU", "Bags") {
+    Remove-Item -Path "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\$key" -Recurse -Force -ErrorAction SilentlyContinue
+}
+$large = @($views | Where-Object { $v = Get-ItemProperty $_.PSPath; $v.LogicalViewMode -eq 3 -and $v.IconSize -eq 96 }).Count
+if ($views.Count -and $large -eq $views.Count) { Write-Host "  ok    Folder view: large icons in $large views" -ForegroundColor DarkGray }
+else { Write-Host "  FAIL  Folder view: large icons in $large of $($views.Count) views" -ForegroundColor Red }
+
 Write-Host "Folder type discovery off"
 Set-Reg -Path "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\Bags\AllFolders\Shell" -Name "FolderType" -Type "String" -Value "NotSpecified"
 
