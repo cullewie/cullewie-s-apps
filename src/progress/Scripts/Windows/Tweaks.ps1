@@ -1241,11 +1241,18 @@ Windows Registry Editor Version 5.00
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Appx]
 "AllowAutomaticAppArchiving"=dword:00000000
 
+; desktop icons, 0 = shown: This PC, the user's files, Recycle Bin, Control Panel
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\ClassicStartMenu]
-"{645FF040-5081-101B-9F08-00AA002F954E}"=dword:00000001
+"{20D04FE0-3AEA-1069-A2D8-08002B30309D}"=dword:00000000
+"{59031A47-3F72-44A7-89C5-5595FE6B30EE}"=dword:00000000
+"{645FF040-5081-101B-9F08-00AA002F954E}"=dword:00000000
+"{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}"=dword:00000000
 
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel]
-"{645FF040-5081-101B-9F08-00AA002F954E}"=dword:00000001
+"{20D04FE0-3AEA-1069-A2D8-08002B30309D}"=dword:00000000
+"{59031A47-3F72-44A7-89C5-5595FE6B30EE}"=dword:00000000
+"{645FF040-5081-101B-9F08-00AA002F954E}"=dword:00000000
+"{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}"=dword:00000000
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Explorer]
 "ShowOrHideMostUsedApps"=dword:00000002
@@ -1604,6 +1611,13 @@ if ($Apps -ne 'off') {
     }
 }
 Import-Reg 'controlpanel' $controlPanel.Replace('?', '$')
+# the desktop icons are read back, because regedit /S does not report a failed write
+$hidden = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel' -ErrorAction SilentlyContinue
+foreach ($icon in @('This PC', '{20D04FE0-3AEA-1069-A2D8-08002B30309D}'), @("the user's files", '{59031A47-3F72-44A7-89C5-5595FE6B30EE}'),
+                  @('Recycle Bin', '{645FF040-5081-101B-9F08-00AA002F954E}'), @('Control Panel', '{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}')) {
+    if ($hidden -and $hidden.($icon[1]) -eq 0) { Write-Host "  ok    Desktop icon: $($icon[0])" -ForegroundColor DarkGray }
+    else { Write-Host "  FAIL  Desktop icon: $($icon[0])" -ForegroundColor Red }
+}
 # camsvc holds the database: stopped here and again in the command (a queued command runs after the restart)
 Stop-Service -Name camsvc -Force -ErrorAction SilentlyContinue
 Run-Trusted "Stop-Service -Name camsvc -Force -ErrorAction SilentlyContinue; Remove-Item `"$env:ProgramData\Microsoft\Windows\CapabilityAccessManager\CapabilityConsentStorage.db*`" -Force"
