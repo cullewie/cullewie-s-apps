@@ -5,6 +5,7 @@
 #  - policies: every policy value Tweaks.ps1, Defender.ps1 or the Store/Xbox option writes is removed (exported first)
 #  - Defender: SmartScreen, cloud protection, Smart App Control state values removed (Windows defaults), scheduled scans on
 #  - power plans restored, Timer Resolution service removed, System Restore on, Store auto-update and background apps on
+#  - CPU mitigations (Spectre variant 2, Meltdown) on
 #  - Microsoft Store and Xbox apps installed (Store-Xbox.ps1 -Apps xbox)
 #  - the user's own look (theme, colours, visual effects, scaling, taskbar, Start menu, Explorer, context menu) from the
 #    copy Tweaks.ps1 saved before it changed them; without that copy the look stays as it is
@@ -470,6 +471,11 @@ if (Get-Service -Name 'Set Timer Resolution Service' -ErrorAction SilentlyContin
 }
 Remove-Item "$env:SystemDrive\Windows\SetTimerResolutionService.exe" -Force -ErrorAction SilentlyContinue
 Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel' -Name 'GlobalTimerResolutionRequests' -ErrorAction SilentlyContinue
+
+Write-Log 'CPU mitigations on'
+$memory = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
+Remove-ItemProperty -Path $memory -Name 'FeatureSettingsOverride', 'FeatureSettingsOverrideMask' -ErrorAction SilentlyContinue
+if (Get-ItemProperty -Path $memory -Name 'FeatureSettingsOverride', 'FeatureSettingsOverrideMask' -ErrorAction SilentlyContinue) { Write-Log '  not applied: CPU mitigations' 'Red' }
 
 Write-Log 'Scheduled disk optimization (TRIM on SSDs) on'
 Get-ScheduledTask -TaskName 'ScheduledDefrag' -ErrorAction SilentlyContinue | Enable-ScheduledTask | Out-Null

@@ -10,7 +10,8 @@
 #  2. General tweaks: privacy, telemetry, Explorer, game settings, Nagle, MSI mode, high interrupt priority (GPU,
 #     network, USB), HDCP, memory compression, Visual C++ runtimes. System Restore is turned off so Windows never
 #     creates restore points.
-#     BitLocker is turned off (the system drive is decrypted).
+#     BitLocker is turned off (the system drive is decrypted). The CPU mitigations (Spectre variant 2, Meltdown) are
+#     turned off.
 #  3. Extra settings: Game Bar off, new Start menu, Edge kept (WebView2 draws the Start search box), Notepad, Control
 #     Panel and Settings options, highest sound format up to 48000 Hz, audio Enhancements tab, device and network power
 #     saving/wake off (keyboard and mouse cannot wake the PC), IPv4 only with file sharing/SMB client and server unbound,
@@ -409,6 +410,15 @@ foreach ($svc in "MicrosoftEdgeElevationService","edgeupdate","edgeupdatem") {
 
 Write-Host "Win32 priority separation"
 Set-Reg -Path "HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl" -Name "Win32PrioritySeparation" -Value 38
+
+# Windows' protection against Spectre variant 2 and Meltdown: off while both values are 3 (Microsoft KB4073119)
+Write-Host "CPU mitigations off"
+$memory = "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management"
+Set-Reg -Path $memory -Name "FeatureSettingsOverride" -Value 3
+Set-Reg -Path $memory -Name "FeatureSettingsOverrideMask" -Value 3
+$cpu = Get-ItemProperty $memory -ErrorAction SilentlyContinue
+if ($cpu.FeatureSettingsOverride -eq 3 -and $cpu.FeatureSettingsOverrideMask -eq 3) { Write-Host "  ok    CPU mitigations: off after the restart" -ForegroundColor DarkGray }
+else { Write-Host "  FAIL  CPU mitigations: not turned off" -ForegroundColor Red }
 
 Write-Host "Taskbar, Explorer and dark theme"
 Set-Reg -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "TaskbarAl" -Value 0

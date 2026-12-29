@@ -7,7 +7,6 @@
 #   -Only <names>  installs / updates only these apps (names as in $Apps)
 # The list also has the NVIDIA driver (Nvidia.ps1 -Info); Nvidia.ps1 updates it, -Only does not take it.
 # On the owner's own graphics card there is one more row, its overclock (Gpu-Oc.ps1).
-# CPU yamaları is a switch, not an app: -List also gives the state it goes to (To), and it runs only when -Only names it.
 param([string[]]$Only = @(), [switch]$List, [switch]$Check)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar made a 168 MB download take minutes
@@ -122,27 +121,6 @@ function Add-Result([string]$Name, [string]$Result, [string]$Detail) {
     Write-Host ("##step`t{0} - {1}`t{2}`t{3}" -f $Name, $Result, $(if ($Result -eq 'HATA') { 'FAIL' } else { 'PASS' }), (([string]$Detail) -replace '\s+', ' '))
 }
 
-# ---------- the CPU mitigations
-
-# Windows' protection against Spectre variant 2 and Meltdown (Microsoft KB4073119): off while both values are 3, on (the
-# Windows default) without them. A change works from the next restart
-$CpuKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
-$CpuValues = 'FeatureSettingsOverride', 'FeatureSettingsOverrideMask'
-function Get-CpuPatches {
-    $now = Get-ItemProperty -LiteralPath $CpuKey
-    if (@($CpuValues | Where-Object { $now.$_ -is [int] -and ($now.$_ -band 3) -eq 3 }).Count -eq 2) { 'Kapalı' } else { 'Açık' }
-}
-# writes that state and returns what the registry then has
-function Set-CpuPatches([string]$To) {
-    foreach ($v in $CpuValues) {
-        if ($To -eq 'Kapalı') { Set-ItemProperty -LiteralPath $CpuKey -Name $v -Value 3 -Type DWord }
-        else { Remove-ItemProperty -LiteralPath $CpuKey -Name $v -ErrorAction SilentlyContinue }
-    }
-    $now = Get-CpuPatches
-    if ($now -ne $To) { throw "Kayıt defterindeki değerler değişmedi ($now)." }
-    $now
-}
-
 # ---------- the apps (order is the install order)
 # Update = $true: the newest version is read before downloading and a newer one replaces the installed one.
 # The others update themselves, so an installed copy is left alone.
@@ -154,7 +132,6 @@ $Apps = @(
     @{ Name = 'FACEIT AC'; Detect = 'FACEIT Anti-Cheat'; Signer = 'ESL FACEIT Group Ltd.'; Url = 'https://anticheat-client.faceit-cdn.net/FACEITInstaller_64.exe'; File = 'faceit.exe'; Args = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS="!client"' }
     @{ Name = 'DDU'; Detect = 'Display Driver Uninstaller'; Exe = "$env:ProgramFiles\Display Driver Uninstaller\Display Driver Uninstaller.exe"; Signer = 'Wagnardsoft'; File = 'ddu.exe'; Args = '/S'; Update = $true; Resolve = { $page = Get-DduPage (Get-Page 'https://www.wagnardsoft.com/display-driver-uninstaller-ddu'); if ($page) { $v = Get-DduVersion (Get-Page $page); if ($v) { @{ Url = (Get-DduUrl $v); Version = $v } } } } }
 )
-try { $now = Get-CpuPatches; $Apps += @{ Name = 'CPU yamaları'; Installed = $now; To = $(if ($now -eq 'Açık') { 'Kapalı' } else { 'Açık' }) } } catch { }
 # the owner's overclock, last (Gpu-Oc.ps1 knows the card; on every other PC it returns nothing and there is no such row)
 $GpuOc = Join-Path $PSScriptRoot 'Gpu-Oc.ps1'
 try { $Apps += @(& $GpuOc -Info | Where-Object { $_ }) } catch { }
@@ -165,7 +142,7 @@ $markerTs = Join-Path $Root 'teamspeak.txt'   # every TeamSpeak 6 beta reports 6
 # the list for the apps window: one JSON array on one line, nothing installed
 if ($List -or $Check) {
     $rows = foreach ($app in $Apps) {
-        $have = if ($app.GpuOc -or $app.To) { $app.Installed } else { Get-InstalledVersion $app.Detect $app.Exe }
+        $have = if ($app.GpuOc) { $app.Installed } else { Get-InstalledVersion $app.Detect $app.Exe }
         if ($have -and $app.Name -eq 'TeamSpeak' -and (Test-Path -LiteralPath $markerTs)) { $have = (Get-Content -LiteralPath $markerTs -Raw).Trim() }
         $row = [ordered]@{ Name = $app.Name; Installed = $have; Updates = [bool]$app.Update; Signer = $app.Signer; Newest = $null; Newer = $false; Error = $null }
         if ($Check -and $app.Update) {
@@ -177,7 +154,6 @@ if ($List -or $Check) {
             }
             catch { $row.Error = $_.Exception.Message }
         }
-        if ($app.To) { $row.To = $app.To }
         [pscustomobject]$row
     }
     # the NVIDIA driver, last: its update restarts the PC (Nvidia.ps1 installs it, not this script)
@@ -209,12 +185,6 @@ foreach ($app in $Apps) {
     $name = $app.Name
     try {
         if ($Only.Count -and $Only -notcontains $name) { continue }
-        if ($app.To) {
-            if (-not $Only.Count) { continue }
-            Add-Result $name $(if ($app.To -eq 'Kapalı') { 'kapatıldı' } else { 'açıldı' }) (Set-CpuPatches $app.To)
-            $restart = $true
-            continue
-        }
         if ($app.GpuOc) {
             if ($app.Installed) { Add-Result $name 'zaten vardı' $app.Installed; continue }
             Write-Host "$name kuruluyor..." -ForegroundColor Cyan

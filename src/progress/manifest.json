@@ -148,13 +148,13 @@
                   },
                   {
                       "path":  "Scripts/Windows/Tweaks.ps1",
-                      "size":  109605,
-                      "sha256":  "ff6327dfeac9154ea85068af43328bcc5de257320abe1d9aee5f44575d53ee33"
+                      "size":  110357,
+                      "sha256":  "90ae698482099e41185b76ab1ff85d80c746b7352316aa7d35137b1fe2277db1"
                   },
                   {
                       "path":  "Scripts/Windows/Vanilla.ps1",
-                      "size":  40414,
-                      "sha256":  "3cc1dbf703d88e09d7613b3901fe383a0bb7025208ebabf894f3bf3a2311bc35"
+                      "size":  40894,
+                      "sha256":  "9c858cabd46367150a23867d7aaab23861580efaabc9472cee36e001dc2cbd7e"
                   },
                   {
                       "path":  "UI.ps1",
